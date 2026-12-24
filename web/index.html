@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>macwho: who made this device?</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+  h1 { margin-bottom: 0; }
+  input { width: 100%; box-sizing: border-box; font: inherit; padding: .6rem; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+  td { padding: .3rem .5rem .3rem 0; border-bottom: 1px solid #8884; vertical-align: top; overflow-wrap: anywhere; }
+  td:first-child { font-family: ui-monospace, monospace; white-space: nowrap; }
+  small, #status { opacity: .7; }
+</style>
+</head>
+<body>
+<h1>macwho</h1>
+<p>Who made this network device? Type a MAC address, its first 6 digits, or a company name.</p>
+<input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="08:EA:40:12:34:56" aria-label="MAC address or company name">
+<p id="status" role="status">Loading the list…</p>
+<table><tbody id="rows"></tbody></table>
+<p><small>The list comes from IEEE's public registry. Your search stays in your browser.
+<a href="https://github.com/parvez/macwho">Command-line tool and source</a></small></p>
+<script type="module">
+import { parse, flags, buildIndex, lookup, search } from './lookup.js';
+
+const q = document.getElementById('q');
+const status = document.getElementById('status');
+const rows = document.getElementById('rows');
+
+function show(message, entries = []) {
+  status.textContent = message;
+  rows.replaceChildren(...entries.map((e) => {
+    const tr = document.createElement('tr');
+    for (const text of [e.prefix, e.name]) tr.insertCell().textContent = text;
+    return tr;
+  }));
+}
+
+try {
+  const get = async (name) => {
+    const res = await fetch(name, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`${name}: ${res.status}`);
+    return res;
+  };
+  const version = await (await get('version.json')).json();
+  const body = (await get('vendors.tsv.gz')).body.pipeThrough(new DecompressionStream('gzip'));
+  const ix = buildIndex(await new Response(body).text());
+  const ready = `${version.count.toLocaleString()} blocks, updated ${version.updated.slice(0, 10)}.`;
+
+  const update = () => {
+    const text = q.value.trim();
+    if (text.length < 2) return show(ready);
+    const hex = parse(text);
+    if (!hex) {
+      const found = search(ix, text);
+      return show(found.length ? `${found.length} matching block${found.length === 1 ? '' : 's'}` : 'No match.', found);
+    }
+    const r = lookup(ix, hex);
+    if (r.vendors.length) return show('', r.vendors.map((name) => ({ prefix: r.prefix, name })));
+    const f = flags(hex);
+    if (f.group) return show('Group address: it has no maker.');
+    if (f.randomized) return show('Randomized address: the maker is hidden.');
+    if (r.shared.length) return show('Several companies share this prefix. Type more digits.', r.shared);
+    show('Unknown.');
+  };
+  q.addEventListener('input', update);
+  update();
+} catch (err) {
+  show(`Could not load the list (${err.message}).`);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parse, flags, buildIndex, lookup, search } from './lookup.js';
+
+const ix = buildIndex([
+  '001122\tMA-L\tOther',
+  '080030\tMA-L\tA', '080030\tMA-L\tB',
+  '08EA40\tMA-L\tPlain Co',
+  '70B3D5\tMA-L\tIEEE Registration Authority',
+  '70B3D5001\tMA-S\tSmall One',
+  '70B3D5002\tMA-S\tSmall <Two>',
+  '',
+].join('\n'));
+
+test('parses the same forms as the command', () => {
+  for (const s of ['08:EA:40:01:02:03', '08-ea-40-01-02-03', '08ea.4001.0203', '08EA40010203', '8:ea:40:1:2:3', ' 08:ea:40:01:02:03\n'])
+    assert.equal(parse(s), '08EA40010203', s);
+  for (const s of ['', '08EA4', 'zz:zz:zz', '08EA400102030', '08:ea-40', '08::40', '123:45:67', 'hello'])
+    assert.equal(parse(s), null, s);
+});
+
+test('flags', () => {
+  assert.deepEqual(flags('DAA119'), { randomized: true, group: false });
+  assert.deepEqual(flags('01005E'), { randomized: false, group: true });
+});
+
+test('longest block wins, shared prefixes are listed', () => {
+  assert.deepEqual(lookup(ix, '08EA40FFFFFF').vendors, ['Plain Co']);
+  assert.deepEqual(lookup(ix, '080030').vendors, ['A', 'B']);
+  assert.deepEqual(lookup(ix, '70B3D5002ABC').vendors, ['Small <Two>']);
+  assert.deepEqual(lookup(ix, '70B3D5').shared.map((e) => e.prefix), ['70B3D5001', '70B3D5002']);
+  assert.deepEqual(lookup(ix, '70B3D5999ABC'), { prefix: '', vendors: [], shared: [] });
+});
+
+test('search by company', () => {
+  assert.deepEqual(search(ix, 'small').map((e) => e.prefix), ['70B3D5001', '70B3D5002']);
+  assert.equal(search(ix, 'registration').length, 0);
+  assert.equal(search(ix, 'o', 2).length, 2);
+});
