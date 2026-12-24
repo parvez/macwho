@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "updated": "2026-12-24T23:37:48Z",
+  "count": 59497,
+  "sha256": "a0829848d3d1165f13b649565852bb363ed035f358d7728945aab29e7bdb9589",
+  "sources": {
+    "IAB": {
+      "etag": "\"6b2da427-5d0bd\"",
+      "last_modified": "Thu, 24 Dec 2026 23:00:55 GMT"
+    },
+    "MA-L": {
+      "etag": "\"6b2da43e-3b9f51\"",
+      "last_modified": "Thu, 24 Dec 2026 23:01:18 GMT"
+    },
+    "MA-M": {
+      "etag": "\"6b2da42e-bceb3\"",
+      "last_modified": "Thu, 24 Dec 2026 23:01:02 GMT"
+    },
+    "MA-S": {
+      "etag": "\"6b2da44c-a76c4\"",
+      "last_modified": "Thu, 24 Dec 2026 23:01:32 GMT"
+    }
+  }
+}
