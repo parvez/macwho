@@ -83,7 +83,8 @@ func write(dir, name string, body []byte) error {
 	}
 	defer os.Remove(f.Name())
 	_, err = f.Write(body)
-	if err = errors.Join(err, f.Chmod(0o644), f.Close()); err != nil {
+	// os.Chmod, unlike File.Chmod on older Go, also works on Windows.
+	if err = errors.Join(err, f.Close(), os.Chmod(f.Name(), 0o644)); err != nil {
 		return err
 	}
 	return os.Rename(f.Name(), filepath.Join(dir, name))
@@ -95,6 +96,8 @@ func get(ctx context.Context, o Options, name string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Keep the bytes as published, so the checksum can be compared.
+	req.Header.Set("Accept-Encoding", "identity")
 	res, err := o.Client.Do(req)
 	if err != nil {
 		return nil, err

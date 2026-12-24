@@ -146,3 +146,20 @@ func TestUnwritableCacheStillAnswers(t *testing.T) {
 		t.Fatal(n, stale)
 	}
 }
+
+// A host that labels the .gz file as compressed transfer must not make the
+// client unpack it before the checksum is compared.
+func TestServerLabelsGzipAsEncoding(t *testing.T) {
+	s, o := setup(t)
+	h := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/vendors.tsv.gz" {
+			w.Header().Set("Content-Encoding", "gzip")
+		}
+		s.ServeHTTP(w, r)
+	}))
+	t.Cleanup(h.Close)
+	o.BaseURL, o.Client = h.URL, h.Client()
+	if n, stale := name(t, o); n != "Old Co" || stale != nil {
+		t.Fatal(n, stale)
+	}
+}
