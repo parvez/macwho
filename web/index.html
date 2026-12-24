@@ -57,7 +57,7 @@ try {
     const hex = parse(text);
     if (!hex) {
       const found = search(ix, text);
-      return show(found.length ? `${found.length} matching blocks` : 'No match.', found);
+      return show(found.length ? `${found.length} matching block${found.length === 1 ? '' : 's'}` : 'No match.', found);
     }
     const r = lookup(ix, hex);
     if (r.vendors.length) return show('', r.vendors.map((name) => ({ prefix: r.prefix, name })));
