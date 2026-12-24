@@ -41,13 +41,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # A new repository must use the same hash format as this one.
+          format=$(git rev-parse --show-object-format)
           cd data
           if [ -d .git ] && [ -z "$(git status --porcelain)" ]; then
             exit 0
           fi
           # One commit, no history, so the repo does not grow every day.
           rm -rf .git
-          git init -q
+          git init -q --object-format="$format"
           git add version.json vendors.tsv.gz
           git -c user.name=Parvez -c user.email=126749+parvez@users.noreply.github.com \
             commit -qm "Update the vendor list"
