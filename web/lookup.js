@@ -1,0 +1,58 @@
+// The same parsing and lookup rules as the macwho command.
+const PARENT = 'IEEE Registration Authority';
+
+export function parse(input) {
+  let s = input.trim().toUpperCase();
+  const seps = [':', '-', '.'].filter((c) => s.includes(c));
+  if (seps.length > 1) return null;
+  if (seps.length) {
+    const width = seps[0] === '.' ? 4 : 2;
+    const parts = s.split(seps[0]);
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i];
+      if (!p || p.length > width) return null;
+      if (width === 2) parts[i] = p.padStart(2, '0');
+      else if (p.length !== width && i !== parts.length - 1) return null;
+    }
+    s = parts.join('');
+  }
+  return /^[0-9A-F]{6,12}$/.test(s) ? s : null;
+}
+
+export function flags(hex) {
+  const first = parseInt(hex.slice(0, 2), 16);
+  return { randomized: (first & 2) !== 0, group: (first & 1) !== 0 };
+}
+
+// buildIndex reads the lines of vendors.tsv, which are sorted by prefix.
+export function buildIndex(tsv) {
+  const list = [];
+  const by = new Map();
+  for (const line of tsv.split('\n')) {
+    const [prefix, registry, name] = line.split('\t');
+    if (!name || name === PARENT) continue;
+    const e = { prefix, registry, name };
+    list.push(e);
+    if (!by.has(prefix)) by.set(prefix, []);
+    by.get(prefix).push(e);
+  }
+  return { list, by };
+}
+
+export function lookup(ix, hex) {
+  for (const n of [9, 7, 6]) {
+    const found = hex.length >= n && ix.by.get(hex.slice(0, n));
+    if (found) return { prefix: found[0].prefix, vendors: found.map((e) => e.name), shared: [] };
+  }
+  return { prefix: '', vendors: [], shared: ix.list.filter((e) => e.prefix.startsWith(hex)) };
+}
+
+export function search(ix, text, limit = 200) {
+  const q = text.trim().toLowerCase();
+  const out = [];
+  for (const e of ix.list) {
+    if (out.length >= limit) break;
+    if (e.name.toLowerCase().includes(q)) out.push(e);
+  }
+  return out;
+}
