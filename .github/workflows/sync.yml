@@ -1,0 +1,74 @@
+name: Sync
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/sync.yml
+      - cmd/macwho-sync/**
+      - internal/**
+      - web/**
+permissions: {}
+concurrency:
+  group: sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Get the current data
+        run: |
+          url="https://github.com/$GITHUB_REPOSITORY.git"
+          status=0
+          git ls-remote --exit-code --heads "$url" data >/dev/null || status=$?
+          case "$status" in
+            0) git clone --depth 1 --branch data "$url" data ;;
+            2) mkdir data ;; # first run: no data branch yet
+            *) exit "$status" ;;
+          esac
+      - run: go run ./cmd/macwho-sync -dir data
+      - name: Save changes to the data branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd data
+          if [ -d .git ] && [ -z "$(git status --porcelain)" ]; then
+            exit 0
+          fi
+          # One commit, no history, so the repo does not grow every day.
+          rm -rf .git
+          git init -q
+          git add version.json vendors.tsv.gz
+          git -c user.name=Parvez -c user.email=126749+parvez@users.noreply.github.com \
+            commit -qm "Update the vendor list"
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' \
+            push --force "https://github.com/$GITHUB_REPOSITORY.git" HEAD:data
+      - name: Build the web page
+        run: |
+          mkdir _site
+          cp web/index.html web/lookup.js data/version.json data/vendors.tsv.gz _site/
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+  deploy:
+    needs: sync
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
