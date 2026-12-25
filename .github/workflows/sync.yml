@@ -10,6 +10,8 @@ on:
       - cmd/macwho-sync/**
       - internal/**
       - web/**
+      - scripts/apt-repo.sh
+      - scripts/publish-apt.sh
 permissions: {}
 concurrency:
   group: sync
@@ -61,6 +63,12 @@ jobs:
         run: |
           mkdir _site
           cp web/index.html web/lookup.js data/version.json data/vendors.tsv.gz _site/
+      - name: Add the apt repository
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: sh scripts/publish-apt.sh _site/apt
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
