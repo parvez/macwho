@@ -163,3 +163,33 @@ func TestServerLabelsGzipAsEncoding(t *testing.T) {
 		t.Fatal(n, stale)
 	}
 }
+
+func TestOnCheckRunsOnlyWhenGoingOnline(t *testing.T) {
+	_, o := setup(t)
+	calls := 0
+	o.OnCheck = func() { calls++ }
+	name(t, o) // first download
+	name(t, o) // checked a moment ago
+	o.Now = o.Now.Add(25 * time.Hour)
+	name(t, o)
+	o.Offline = true
+	name(t, o)
+	if calls != 2 {
+		t.Fatalf("OnCheck ran %d times, want 2", calls)
+	}
+}
+
+func TestNoCheck(t *testing.T) {
+	s, o := setup(t)
+	o.NoCheck = true
+	name(t, o) // with nothing saved it still has to download
+	s.publish("New Co")
+	o.Now = o.Now.Add(25 * time.Hour)
+	if n, _ := name(t, o); n != "Old Co" || s.versions != 1 {
+		t.Fatalf("%s after %d checks", n, s.versions)
+	}
+	o.Force = true // "macwho update" was asked for, so it checks
+	if n, _ := name(t, o); n != "New Co" {
+		t.Fatal(n)
+	}
+}

@@ -21,9 +21,13 @@ macwho 08EA40                # the first 6 digits are enough for most
 macwho --json 08EA40         # for programs: one JSON object per line
 macwho --offline 08EA40      # never use the network
 macwho update                # check for a newer list now
+macwho --no-check 08EA40     # use the saved list, do not check for a newer one
+macwho --quiet 08EA40        # hide the notice about the check
 ```
 
 The first run downloads the whole list and keeps it. After that, `macwho` checks for a newer one at most once a day, and keeps working from its copy if that fails.
+
+When it goes online it says so, on the error output so results stay clean. `--no-check` skips the daily check (the first download still happens). `--offline` never uses the network, so it needs a saved list.
 
 Some 6-digit prefixes are shared by several companies. `macwho` then lists them and needs more digits.
 
@@ -38,6 +42,8 @@ Some 6-digit prefixes are shared by several companies. `macwho` then lists them 
 |---|---|
 | `MACWHO_CACHE` | Where the list is saved. Set it for services with no home folder. |
 | `MACWHO_URL` | Where the list comes from, to use your own mirror |
+| `MACWHO_NO_CHECK` | Set to `1` to skip the daily check |
+| `MACWHO_QUIET` | Set to `1` to hide the notice |
 
 ## Use the list in your own program
 

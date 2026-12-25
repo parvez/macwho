@@ -18,10 +18,17 @@ import (
 
 var version = "dev"
 
-const usage = `usage: macwho [--json] [--offline] <mac or prefix>...
+const usage = `usage: macwho [options] <mac or prefix>...
        macwho update
        macwho version
 
+options:
+  --json      one JSON object per line
+  --no-check  do not look for a newer list (or set MACWHO_NO_CHECK=1)
+  --quiet     hide the notice about that check (or set MACWHO_QUIET=1)
+  --offline   never use the network
+
+Once a day macwho checks online for a newer list.
 MACWHO_CACHE sets where the list is saved, MACWHO_URL where it comes from.
 `
 
@@ -84,10 +91,16 @@ func options() (cache.Options, error) {
 func run(args []string, stdout, stderr io.Writer) int {
 	var inputs []string
 	var asJSON, offline bool
+	noCheck := os.Getenv("MACWHO_NO_CHECK") != ""
+	quiet := os.Getenv("MACWHO_QUIET") != ""
 	for _, a := range args {
 		switch {
 		case a == "--json":
 			asJSON = true
+		case a == "--no-check":
+			noCheck = true
+		case a == "--quiet":
+			quiet = true
 		case a == "--offline":
 			offline = true
 		case a == "-h" || a == "--help":
@@ -127,7 +140,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "macwho:", err)
 		return 3
 	}
-	o.Offline, o.Force = offline, update
+	o.Offline, o.Force, o.NoCheck = offline, update, noCheck
+	// "update" asks for the check, so it needs no notice. Errors go to stderr
+	// too, which keeps results clean for programs.
+	if !quiet && !update {
+		o.OnCheck = func() {
+			fmt.Fprintln(stderr, "macwho: checking online for a newer list, once a day (--no-check skips it, --quiet hides this)")
+		}
+	}
 	d, err := cache.Load(context.Background(), o)
 	if err != nil {
 		fmt.Fprintln(stderr, "macwho:", err)
