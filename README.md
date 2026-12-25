@@ -11,6 +11,14 @@ The list comes from IEEE's four public registries (MA-L, MA-M, MA-S and IAB) and
 
 ## Install
 
+On macOS or Linux, with [Homebrew](https://brew.sh):
+
+```sh
+brew install parvez/macwho/macwho
+```
+
+New versions arrive with `brew upgrade`.
+
 On Debian, Ubuntu or Raspberry Pi OS, add the apt repository once:
 
 ```sh
@@ -29,7 +37,7 @@ curl -fL -o /tmp/macwho.deb "https://github.com/parvez/macwho/releases/latest/do
 sudo apt install /tmp/macwho.deb
 ```
 
-To uninstall, run `sudo apt remove macwho`. The `armhf` package needs ARMv7 or later, so it does not run on a Raspberry Pi 1 or Zero.
+To uninstall, run `sudo apt remove macwho`, or `brew uninstall macwho` with Homebrew. The `armhf` package needs ARMv7 or later, so it does not run on a Raspberry Pi 1 or Zero.
 
 On other systems, download the file for your system from [Releases](https://github.com/parvez/macwho/releases), rename it to `macwho`, make it executable and put it on your `PATH`.
 
