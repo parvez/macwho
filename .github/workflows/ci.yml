@@ -27,6 +27,12 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: node --test web/*.test.js
+      - name: Build the packages and install one with apt
+        if: runner.os == 'Linux'
+        run: |
+          sh scripts/build.sh v0.0.0
+          sudo apt-get install -y ./dist/macwho_amd64.deb
+          test "$(macwho version)" = v0.0.0
   ieee:
     # Proves IEEE lets GitHub download the real lists. Publishes nothing.
     if: github.event_name == 'pull_request'
