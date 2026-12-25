@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Addr is a MAC address or a prefix of one: 6 to 12 uppercase hex digits.
@@ -51,6 +52,36 @@ func Parse(s string) (Addr, error) {
 		}
 	}
 	return Addr{Hex: in}, nil
+}
+
+// Find returns the MAC addresses in text such as the output of "arp -a", as
+// they were written. Inside a line only complete, separated addresses count, so
+// times, IP addresses and long numbers are left alone. A line with nothing else
+// on it can hold any form Parse accepts, so a list of prefixes works too.
+func Find(text string) []string {
+	var found []string
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if _, err := Parse(line); err == nil {
+			found = append(found, line)
+			continue
+		}
+		for _, w := range strings.FieldsFunc(line, func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune(":-._", r)
+		}) {
+			w = strings.Trim(w, ":-.")
+			if _, err := Parse(w); err == nil && complete(w) {
+				found = append(found, w)
+			}
+		}
+	}
+	return found
+}
+
+// complete reports a whole address with separators: 6 parts, or 3 with dots.
+func complete(s string) bool {
+	return strings.Count(s, ":") == 5 || strings.Count(s, "-") == 5 ||
+		strings.Count(s, ".") == 2 && len(s) == 14
 }
 
 func (a Addr) first() uint64 {

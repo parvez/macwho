@@ -44,7 +44,7 @@ func TestOutput(t *testing.T) {
 		{"nonsense", 2, ""},
 	} {
 		var out, errs bytes.Buffer
-		code := run(append(strings.Fields(c.args), "--offline"), &out, &errs)
+		code := run(append(strings.Fields(c.args), "--offline"), nil, &out, &errs)
 		if code != c.code || out.String() != c.out {
 			t.Errorf("%s: code %d, out %q, err %q", c.args, code, out.String(), errs.String())
 		}
@@ -54,7 +54,7 @@ func TestOutput(t *testing.T) {
 func TestJSON(t *testing.T) {
 	cached(t)
 	var out, errs bytes.Buffer
-	code := run([]string{"08EA40", "--json", "--offline"}, &out, &errs)
+	code := run([]string{"08EA40", "--json", "--offline"}, nil, &out, &errs)
 	want := `{"input":"08EA40","prefix":"08EA40","registry":"MA-L","vendor":"Plain Co","vendors":["Plain Co"],"randomized":false,"group":false,"shared":[]}` + "\n"
 	if code != 0 || out.String() != want {
 		t.Fatalf("%d %s %s", code, out.String(), errs.String())
@@ -64,13 +64,47 @@ func TestJSON(t *testing.T) {
 func TestUsageAndNoData(t *testing.T) {
 	t.Setenv("MACWHO_CACHE", t.TempDir())
 	var out, errs bytes.Buffer
-	if c := run(nil, &out, &errs); c != 2 {
+	if c := run(nil, nil, &out, &errs); c != 2 {
 		t.Error("no arguments:", c)
 	}
-	if c := run([]string{"--bogus"}, &out, &errs); c != 2 {
+	if c := run([]string{"--bogus"}, nil, &out, &errs); c != 2 {
 		t.Error("unknown flag:", c)
 	}
-	if c := run([]string{"08EA40", "--offline"}, &out, &errs); c != 3 {
+	if c := run([]string{"08EA40", "--offline"}, nil, &out, &errs); c != 3 {
 		t.Error("no data:", c)
+	}
+}
+
+func TestPiped(t *testing.T) {
+	cached(t)
+	for _, c := range []struct {
+		name, in string
+		code     int
+		out      string
+	}{
+		{"mac arp", "? (192.168.1.1) at 8:ea:40:1:2:3 on en0 ifscope [ethernet]\n? (192.168.1.9) at (incomplete) on en0\n", 0, "8:ea:40:1:2:3\tPlain Co\n"},
+		{"windows arp", "  192.168.1.1    08-ea-40-01-02-03   dynamic\r\n", 0, "08-ea-40-01-02-03\tPlain Co\n"},
+		{"list of prefixes", "08EA40\n001122\n", 1, "08EA40\tPlain Co\n001122\tunknown\n"},
+		{"nothing to find", "hello\n", 2, ""},
+		{"empty", "", 2, ""},
+	} {
+		var out, errs bytes.Buffer
+		code := run([]string{"--offline"}, strings.NewReader(c.in), &out, &errs)
+		if code != c.code || out.String() != c.out {
+			t.Errorf("%s: code %d, out %q, err %q", c.name, code, out.String(), errs.String())
+		}
+		if c.code == 2 && !strings.Contains(errs.String(), "no MAC address") {
+			t.Errorf("%s: err %q", c.name, errs.String())
+		}
+	}
+}
+
+// A script's own input must not be read when addresses are given.
+func TestArgumentsWinOverPipe(t *testing.T) {
+	cached(t)
+	in := strings.NewReader("02:60:8c:00:00:01\n")
+	var out, errs bytes.Buffer
+	if c := run([]string{"08EA40", "--offline"}, in, &out, &errs); c != 0 || out.String() != "Plain Co\n" || in.Len() != 18 {
+		t.Fatalf("code %d, out %q, left %d", c, out.String(), in.Len())
 	}
 }
