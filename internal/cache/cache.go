@@ -32,6 +32,10 @@ type Options struct {
 	Offline, Force bool
 	Now            time.Time
 	Client         *http.Client
+	// NoCheck uses the saved list without looking for a newer one.
+	NoCheck bool
+	// OnCheck, if set, runs just before going online.
+	OnCheck func()
 }
 
 // Data is the loaded list. Stale says why it could not be refreshed or saved.
@@ -147,11 +151,14 @@ func refresh(ctx context.Context, o Options, old *Data) (*Data, error) {
 // Load returns the list, checking for a newer one at most once a day.
 func Load(ctx context.Context, o Options) (*Data, error) {
 	old := read(o.Dir)
-	if o.Offline || (!o.Force && old != nil && recent(o)) {
+	if o.Offline || (!o.Force && old != nil && (o.NoCheck || recent(o))) {
 		if old == nil {
 			return nil, errors.New("no saved list; run once without --offline")
 		}
 		return old, nil
+	}
+	if o.OnCheck != nil {
+		o.OnCheck()
 	}
 	d, err := refresh(ctx, o, old)
 	// Best effort: without it the only cost is checking again next time.
