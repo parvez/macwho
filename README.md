@@ -9,14 +9,25 @@ The list comes from IEEE's four public registries (MA-L, MA-M, MA-S and IAB) and
 
 ## Install
 
-On Debian, Ubuntu or Raspberry Pi OS:
+On Debian, Ubuntu or Raspberry Pi OS, add the apt repository once:
+
+```sh
+sudo curl -fsSL https://parvez.github.io/macwho/apt/macwho.gpg -o /usr/share/keyrings/macwho.gpg
+echo "deb [signed-by=/usr/share/keyrings/macwho.gpg] https://parvez.github.io/macwho/apt stable main" | sudo tee /etc/apt/sources.list.d/macwho.list
+sudo apt update
+sudo apt install macwho
+```
+
+New versions then arrive with `sudo apt update && sudo apt upgrade`.
+
+To install one version without adding the repository:
 
 ```sh
 curl -fL -o /tmp/macwho.deb "https://github.com/parvez/macwho/releases/latest/download/macwho_$(dpkg --print-architecture).deb"
 sudo apt install /tmp/macwho.deb
 ```
 
-Run the same two commands to upgrade, and `sudo apt remove macwho` to uninstall. The `armhf` package needs ARMv7 or later, so it does not run on a Raspberry Pi 1 or Zero.
+To uninstall, run `sudo apt remove macwho`. The `armhf` package needs ARMv7 or later, so it does not run on a Raspberry Pi 1 or Zero.
 
 On other systems, download the file for your system from [Releases](https://github.com/parvez/macwho/releases), rename it to `macwho`, make it executable and put it on your `PATH`.
 

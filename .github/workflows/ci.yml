@@ -27,6 +27,9 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - run: node --test web/*.test.js
+      - name: Install and upgrade from a signed apt repository
+        if: runner.os == 'Linux'
+        run: sh scripts/test-apt-repo.sh
       - name: Build the packages and install one with apt
         if: runner.os == 'Linux'
         run: |
