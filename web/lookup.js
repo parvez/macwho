@@ -56,3 +56,19 @@ export function search(ix, text, limit = 200) {
   }
   return out;
 }
+
+// The search is kept after the # of the page's address, which browsers do not
+// send to the server.
+export function toHash(text) {
+  const s = text.trim();
+  return s && '#' + encodeURIComponent(s).replaceAll('%3A', ':');
+}
+
+export function fromHash(hash) {
+  const s = hash.replace(/^#/, '');
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}

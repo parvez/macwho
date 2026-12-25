@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, flags, buildIndex, lookup, search } from './lookup.js';
+import { parse, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
 
 const ix = buildIndex([
   '001122\tMA-L\tOther',
@@ -36,4 +36,13 @@ test('search by company', () => {
   assert.deepEqual(search(ix, 'small').map((e) => e.prefix), ['70B3D5001', '70B3D5002']);
   assert.equal(search(ix, 'registration').length, 0);
   assert.equal(search(ix, 'o', 2).length, 2);
+});
+
+test('links', () => {
+  assert.equal(toHash(' 08:EA:40 '), '#08:EA:40');
+  assert.equal(toHash('  '), '');
+  for (const s of ['08EA40', '08:EA:40:12:34:56', 'AT&T 100% #1', 'Société'])
+    assert.equal(fromHash(toHash(s)), s);
+  assert.equal(fromHash(''), '');
+  assert.equal(fromHash('#100%'), '100%'); // typed by hand, not valid encoding
 });
