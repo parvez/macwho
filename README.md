@@ -1,9 +1,11 @@
-# macwho
+# macwho: MAC address lookup
 
-Find out which company made a network device from its MAC address.
+Find out which company made a network device from its MAC address. No sign-up, and searches on the web page stay in your browser.
+
+![macwho naming the maker of one address, then of every device that arp lists](docs/demo.gif)
 
 - **Web page:** <https://parvez.github.io/macwho/>
-- **Command line:** `macwho 08:EA:40:12:34:56`
+- **Command line:** `macwho 08:EA:40:12:34:56`, or `arp -a | macwho` for the devices your computer has seen
 
 The list comes from IEEE's four public registries (MA-L, MA-M, MA-S and IAB) and is checked once a day.
 
@@ -38,12 +40,15 @@ Or, with Go: `go install github.com/parvez/macwho/cmd/macwho@latest`
 ```
 macwho 08:EA:40:12:34:56     # one address
 macwho 08EA40                # the first 6 digits are enough for most
+arp -a | macwho              # every address in the piped text
 macwho --json 08EA40         # for programs: one JSON object per line
 macwho --offline 08EA40      # never use the network
 macwho update                # check for a newer list now
 macwho --no-check 08EA40     # use the saved list, do not check for a newer one
 macwho --quiet 08EA40        # hide the notice about the check
 ```
+
+Piped text can be the output of any tool, or a list with one address or prefix per line. Addresses given on the command line win: the piped text is then ignored.
 
 The first run downloads the whole list and keeps it. After that, `macwho` checks for a newer one at most once a day, and keeps working from its copy if that fails.
 
@@ -55,7 +60,7 @@ Some 6-digit prefixes are shared by several companies. `macwho` then lists them 
 |---|---|
 | 0 | Every address was found |
 | 1 | At least one was not: unknown, randomized, group or shared |
-| 2 | The input was not a MAC address |
+| 2 | The input was not a MAC address, or the piped text had none |
 | 3 | No list available, or `update` failed |
 
 | Variable | Sets |
@@ -64,6 +69,10 @@ Some 6-digit prefixes are shared by several companies. `macwho` then lists them 
 | `MACWHO_URL` | Where the list comes from, to use your own mirror |
 | `MACWHO_NO_CHECK` | Set to `1` to skip the daily check |
 | `MACWHO_QUIET` | Set to `1` to hide the notice |
+
+## Link to a result
+
+Put the address, prefix or company name after a `#`: <https://parvez.github.io/macwho/#08EA40>. The page also updates its own address as you type, so you can copy it. Browsers do not send the part after `#` to the server.
 
 ## Use the list in your own program
 

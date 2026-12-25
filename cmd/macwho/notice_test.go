@@ -25,7 +25,7 @@ func site(t *testing.T) {
 func lookup(t *testing.T, args ...string) (string, string) {
 	t.Helper()
 	var out, errs bytes.Buffer
-	if code := run(append(args, "08EA40"), &out, &errs); code != 0 {
+	if code := run(append(args, "08EA40"), nil, &out, &errs); code != 0 {
 		t.Fatalf("code %d: %s", code, errs.String())
 	}
 	return out.String(), errs.String()

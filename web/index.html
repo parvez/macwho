@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
-<title>macwho: who made this device?</title>
+<title>MAC address lookup: find the device maker | macwho</title>
+<meta name="description" content="Find out which company made a network device from its MAC address, or search by company name. Free, no sign-up, and your search stays in your browser.">
 <style>
   :root { color-scheme: light dark; }
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
@@ -17,15 +18,16 @@
 </style>
 </head>
 <body>
-<h1>macwho</h1>
+<h1>macwho: MAC address lookup</h1>
 <p>Who made this network device? Type a MAC address, its first 6 digits, or a company name.</p>
 <input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="08:EA:40:12:34:56" aria-label="MAC address or company name">
 <p id="status" role="status">Loading the list…</p>
 <table><tbody id="rows"></tbody></table>
 <p><small>The list comes from IEEE's public registry. Your search stays in your browser.
+To share a result, copy the page's address.
 <a href="https://github.com/parvez/macwho">Command-line tool and source</a></small></p>
 <script type="module">
-import { parse, flags, buildIndex, lookup, search } from './lookup.js';
+import { parse, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
 
 const q = document.getElementById('q');
 const status = document.getElementById('status');
@@ -67,8 +69,22 @@ try {
     if (r.shared.length) return show('Several companies share this prefix. Type more digits.', r.shared);
     show('Unknown.');
   };
-  q.addEventListener('input', update);
-  update();
+  // Wait for a pause in typing: browsers limit how often the address can change.
+  let timer;
+  q.addEventListener('input', () => {
+    update();
+    clearTimeout(timer);
+    timer = setTimeout(() => history.replaceState(null, '', toHash(q.value) || location.pathname + location.search), 300);
+  });
+  const open = () => {
+    clearTimeout(timer);
+    q.value = fromHash(location.hash);
+    update();
+  };
+  addEventListener('hashchange', open);
+  // Keep what was typed while the list was loading.
+  if (location.hash && !q.value) open();
+  else update();
 } catch (err) {
   show(`Could not load the list (${err.message}).`);
 }

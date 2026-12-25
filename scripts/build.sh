@@ -37,7 +37,7 @@ Maintainer: Parvez <126749+parvez@users.noreply.github.com>
 Section: net
 Priority: optional
 Homepage: https://github.com/parvez/macwho
-Description: find which company made a network device from its MAC address
+Description: MAC address lookup: find which company made a network device
  Keeps a local copy of IEEE's vendor list and checks for a newer one once a day.
 CONTROL
     chmod 755 "$root"

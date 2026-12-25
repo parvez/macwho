@@ -19,6 +19,7 @@ import (
 var version = "dev"
 
 const usage = `usage: macwho [options] <mac or prefix>...
+       <command> | macwho [options]
        macwho update
        macwho version
 
@@ -27,6 +28,9 @@ options:
   --no-check  do not look for a newer list (or set MACWHO_NO_CHECK=1)
   --quiet     hide the notice about that check (or set MACWHO_QUIET=1)
   --offline   never use the network
+
+With no address, macwho looks up every one in the text piped to it, for
+example: arp -a | macwho
 
 Once a day macwho checks online for a newer list.
 MACWHO_CACHE sets where the list is saved, MACWHO_URL where it comes from.
@@ -88,7 +92,8 @@ func options() (cache.Options, error) {
 	}, nil
 }
 
-func run(args []string, stdout, stderr io.Writer) int {
+// run takes the piped text as stdin, or nil when nothing is piped.
+func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var inputs []string
 	var asJSON, offline bool
 	noCheck := os.Getenv("MACWHO_NO_CHECK") != ""
@@ -113,7 +118,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 			inputs = append(inputs, a)
 		}
 	}
-	if len(inputs) == 0 {
+	piped := len(inputs) == 0 && stdin != nil
+	if len(inputs) == 0 && !piped {
 		fmt.Fprint(stderr, usage)
 		return 2
 	}
@@ -122,6 +128,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	update := len(inputs) == 1 && inputs[0] == "update"
+
+	if piped {
+		text, err := io.ReadAll(stdin)
+		if err != nil {
+			fmt.Fprintln(stderr, "macwho:", err)
+			return 2
+		}
+		if inputs = mac.Find(string(text)); len(inputs) == 0 {
+			fmt.Fprintln(stderr, "macwho: no MAC address in the piped text (see macwho --help)")
+			return 2
+		}
+	}
 
 	var addrs []mac.Addr
 	if !update {
@@ -181,7 +199,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		switch {
 		case asJSON:
 			_ = json.NewEncoder(stdout).Encode(out)
-		case len(addrs) > 1:
+		case piped || len(addrs) > 1:
 			fmt.Fprintf(stdout, "%s\t%s\n", out.Input, out.text())
 		default:
 			fmt.Fprintln(stdout, out.text())
@@ -191,5 +209,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+	var stdin io.Reader
+	// A terminal or /dev/null is a character device: nothing is piped.
+	if fi, err := os.Stdin.Stat(); err == nil && fi.Mode()&os.ModeCharDevice == 0 {
+		stdin = os.Stdin
+	}
+	os.Exit(run(os.Args[1:], stdin, os.Stdout, os.Stderr))
 }
