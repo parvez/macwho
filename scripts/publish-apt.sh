@@ -10,6 +10,14 @@ if [ -z "${APT_SIGNING_KEY:-}" ]; then
     exit 0
 fi
 
+# GitHub's runners don't come with apt-ftparchive.
+if ! command -v apt-ftparchive >/dev/null; then
+    sudo=""
+    [ "$(id -u)" = 0 ] || sudo=sudo
+    $sudo apt-get update >/dev/null
+    $sudo apt-get install -y apt-utils >/dev/null
+fi
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export GNUPGHOME="$work/gpg"
