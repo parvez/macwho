@@ -26,10 +26,13 @@ for pair in amd64:amd64 arm64:arm64 armv7:armhf mips:mips mipsle:mipsel; do
     install -d -m 755 "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/doc/macwho"
     install -m 755 "dist/macwho-linux-$built" "$root/usr/bin/macwho"
     install -m 644 LICENSE "$root/usr/share/doc/macwho/copyright"
+    # In KiB; apt shows it as the disk space needed.
+    size=$(du -k --apparent-size "$root/usr" | tail -1 | cut -f1)
     cat >"$root/DEBIAN/control" <<CONTROL
 Package: macwho
 Version: $deb_version
 Architecture: $arch
+Installed-Size: $size
 Maintainer: Parvez <126749+parvez@users.noreply.github.com>
 Section: net
 Priority: optional

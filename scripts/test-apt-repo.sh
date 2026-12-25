@@ -51,6 +51,8 @@ echo "deb [signed-by=$work/repo/macwho.gpg] file:$work/repo stable main" | $sudo
 update
 $sudo apt-get install -y macwho >/dev/null
 test "$(/usr/bin/macwho version)" = v0.0.1
+# apt uses this to say how much disk space a package takes.
+test "$(dpkg-query -W -f='${Installed-Size}' macwho)" -gt 1000
 
 publish v0.0.2
 update
