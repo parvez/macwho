@@ -60,7 +60,9 @@ func (a answer) text() string {
 	case len(a.Vendors) > 0:
 		return strings.Join(a.Vendors, " / ")
 	case a.Group:
-		return "group address"
+		// Bluetooth uses this bit differently, and the address alone does not
+		// say which kind it is.
+		return "group address, or a random Bluetooth address"
 	case a.Randomized:
 		return "randomized address"
 	case len(a.Shared) > 0:
