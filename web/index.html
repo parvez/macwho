@@ -87,7 +87,7 @@ try {
     const r = lookup(ix, hex);
     if (r.vendors.length) return show('', r.vendors.map((name) => ({ prefix: r.prefix, name })));
     const f = flags(hex);
-    if (f.group) return show('Group address: it has no maker.');
+    if (f.group) return show('No maker to show. On Wi-Fi or Ethernet, this is a group address. On Bluetooth, it is a random address that hides the maker. Look up its company ID instead, such as 0x004C.');
     if (f.randomized) return show('Randomized address: the maker is hidden.');
     if (r.shared.length) return show('Several companies share this prefix. Type more digits.', r.shared);
     show('Unknown.');
