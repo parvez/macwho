@@ -15,7 +15,7 @@ type Addr struct{ Hex string }
 // short octets macOS prints (8:ea:40:1:2:3).
 func Parse(s string) (Addr, error) {
 	in := strings.ToUpper(strings.TrimSpace(s))
-	bad := fmt.Errorf("not a MAC address or prefix: %q", s)
+	bad := fmt.Errorf("not a MAC address, a prefix or a Bluetooth company ID like 0x004C: %q", s)
 	var sep string
 	for _, c := range []string{":", "-", "."} {
 		if strings.Contains(in, c) {
@@ -54,15 +54,28 @@ func Parse(s string) (Addr, error) {
 	return Addr{Hex: in}, nil
 }
 
+// ParseCompany reads a Bluetooth company ID, 0x and up to 4 hex digits, and
+// returns the 4 digits. The 0x sets it apart from an address.
+func ParseCompany(s string) (string, bool) {
+	in := strings.ToUpper(strings.TrimSpace(s))
+	digits, ok := strings.CutPrefix(in, "0X")
+	if !ok || digits == "" || len(digits) > 4 || strings.Trim(digits, "0123456789ABCDEF") != "" {
+		return "", false
+	}
+	return strings.Repeat("0", 4-len(digits)) + digits, true
+}
+
 // Find returns the MAC addresses in text such as the output of "arp -a", as
 // they were written. Inside a line only complete, separated addresses count, so
 // times, IP addresses and long numbers are left alone. A line with nothing else
-// on it can hold any form Parse accepts, so a list of prefixes works too.
+// on it can hold any form Parse or ParseCompany accepts, so a list of prefixes or
+// company IDs works too.
 func Find(text string) []string {
 	var found []string
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
-		if _, err := Parse(line); err == nil {
+		_, err := Parse(line)
+		if _, company := ParseCompany(line); company || err == nil {
 			found = append(found, line)
 			continue
 		}

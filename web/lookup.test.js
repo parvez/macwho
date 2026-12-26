@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
+import { parse, parseCompany, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
 
 const ix = buildIndex([
   '001122\tMA-L\tOther',
@@ -45,4 +45,14 @@ test('links', () => {
     assert.equal(fromHash(toHash(s)), s);
   assert.equal(fromHash(''), '');
   assert.equal(fromHash('#100%'), '100%'); // typed by hand, not valid encoding
+});
+
+test('Bluetooth company IDs', () => {
+  for (const s of ['0x004C', '0x4c', ' 0X4C ']) assert.equal(parseCompany(s), '004C', s);
+  for (const s of ['', '0x', '004C', '76', '0x004C0', '0xZZ', '08EA40']) assert.equal(parseCompany(s), null, s);
+  // An address is never read as a company ID, or the other way around.
+  assert.equal(parse('0x004C'), null);
+  const bt = buildIndex('0006\tBluetooth\tMicrosoft\n004C\tBluetooth\tApple, Inc.\n');
+  assert.equal(bt.by.get('004C')[0].name, 'Apple, Inc.');
+  assert.deepEqual(search(bt, 'apple').map((e) => e.prefix), ['004C']);
 });

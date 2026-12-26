@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/csv"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,6 +23,10 @@ var Lengths = map[string]int{"MA-L": 6, "MA-M": 7, "MA-S": 9, "IAB": 9}
 // parent owns the large blocks that IEEE splits into smaller ones.
 const parent = "IEEE Registration Authority"
 
+// Bluetooth is the registry name of the Bluetooth company IDs. They are 4 hex
+// digits, have their own file and have nothing to do with addresses.
+const Bluetooth = "Bluetooth"
+
 type Entry struct{ Prefix, Registry, Name string }
 
 // Version describes the current data file.
@@ -31,6 +36,17 @@ type Version struct {
 	Count   int               `json:"count"`
 	SHA256  string            `json:"sha256"`
 	Sources map[string]Source `json:"sources,omitempty"`
+	// Bluetooth is missing when there is no company list. Older copies of
+	// macwho ignore it, so it does not need a new Format.
+	Bluetooth *List `json:"bluetooth,omitempty"`
+}
+
+// List describes the Bluetooth company file.
+type List struct {
+	Updated string `json:"updated"`
+	Count   int    `json:"count"`
+	SHA256  string `json:"sha256"`
+	Source  Source `json:"source"`
 }
 
 // Source remembers what a server said about a list, to ask for changes only.
@@ -72,6 +88,36 @@ func ParseCSV(r io.Reader, registry string) ([]Entry, error) {
 			name = "Private"
 		}
 		out = append(out, Entry{prefix, registry, name})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s: list is empty", registry)
+	}
+	return out, nil
+}
+
+// ParseCompanies reads the Bluetooth company IDs, a JSON list of codes and
+// names. Any bad item rejects the whole list.
+func ParseCompanies(r io.Reader, registry string) ([]Entry, error) {
+	raw, err := io.ReadAll(r)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", registry, err)
+	}
+	var items []struct {
+		Code *int   `json:"code"`
+		Name string `json:"name"`
+	}
+	if err := json.Unmarshal(raw, &items); err != nil {
+		return nil, fmt.Errorf("%s: %w", registry, err)
+	}
+	seen := map[int]bool{}
+	var out []Entry
+	for i, it := range items {
+		name := strings.Join(strings.Fields(it.Name), " ")
+		if it.Code == nil || *it.Code < 0 || *it.Code > 0xFFFF || name == "" || seen[*it.Code] {
+			return nil, fmt.Errorf("%s: bad item %d (%q)", registry, i, it.Name)
+		}
+		seen[*it.Code] = true
+		out = append(out, Entry{fmt.Sprintf("%04X", *it.Code), registry, name})
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("%s: list is empty", registry)

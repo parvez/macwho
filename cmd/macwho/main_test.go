@@ -108,3 +108,39 @@ func TestArgumentsWinOverPipe(t *testing.T) {
 		t.Fatalf("code %d, out %q, left %d", c, out.String(), in.Len())
 	}
 }
+
+func TestCompany(t *testing.T) {
+	cached(t)
+	var out, errs bytes.Buffer
+	if c := run([]string{"0x004C", "--offline"}, nil, &out, &errs); c != 3 || !strings.Contains(errs.String(), "--offline") {
+		t.Fatalf("no list: %d %q", c, errs.String())
+	}
+	dir := os.Getenv("MACWHO_CACHE")
+	data, _ := db.Encode([]db.Entry{{Prefix: "004C", Registry: db.Bluetooth, Name: "Apple, Inc."}})
+	sum := sha256.Sum256(data)
+	var v db.Version
+	raw, _ := os.ReadFile(filepath.Join(dir, "version.json"))
+	json.Unmarshal(raw, &v)
+	v.Bluetooth = &db.List{Count: 1, SHA256: hex.EncodeToString(sum[:])}
+	raw, _ = json.Marshal(v)
+	os.WriteFile(filepath.Join(dir, "version.json"), raw, 0o644)
+	os.WriteFile(filepath.Join(dir, "bluetooth-companies.tsv.gz"), data, 0o644)
+	for _, c := range []struct {
+		args string
+		code int
+		out  string
+	}{
+		{"0x004C", 0, "Apple, Inc.\n"},
+		{"0x4c", 0, "Apple, Inc.\n"},
+		{"0x0003", 1, "unknown\n"},
+		{"0x4C 08EA40", 0, "0x4C\tApple, Inc.\n08EA40\tPlain Co\n"},
+		{"0x4C --json", 0, `{"input":"0x4C","prefix":"0x004C","registry":"Bluetooth","vendor":"Apple, Inc.","vendors":["Apple, Inc."],"randomized":false,"group":false,"shared":[]}` + "\n"},
+		{"0x12345", 2, ""},
+	} {
+		var out, errs bytes.Buffer
+		code := run(append(strings.Fields(c.args), "--offline"), nil, &out, &errs)
+		if code != c.code || out.String() != c.out {
+			t.Errorf("%s: code %d, out %q, err %q", c.args, code, out.String(), errs.String())
+		}
+	}
+}

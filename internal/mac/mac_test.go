@@ -60,3 +60,24 @@ func TestFind(t *testing.T) {
 		}
 	}
 }
+
+func TestParseCompany(t *testing.T) {
+	for in, want := range map[string]string{"0x004C": "004C", "0x4c": "004C", " 0X0 ": "0000", "0xFFFF": "FFFF"} {
+		if got, ok := ParseCompany(in); !ok || got != want {
+			t.Errorf("%q = %q, %v", in, got, ok)
+		}
+	}
+	for _, in := range []string{"", "0x", "004C", "76", "0x004C0", "0x00G0", "08EA40", "0x0x1"} {
+		if got, ok := ParseCompany(in); ok {
+			t.Errorf("%q = %q, want no match", in, got)
+		}
+	}
+}
+
+// Linux prints flags such as 0x2 next to addresses. They are not company IDs.
+func TestFindCompany(t *testing.T) {
+	got := Find("0x004C\n192.168.1.1 0x1 0x2 08:ea:40:01:02:03 * eth0\n")
+	if len(got) != 2 || got[0] != "0x004C" || got[1] != "08:ea:40:01:02:03" {
+		t.Fatalf("%q", got)
+	}
+}

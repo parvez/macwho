@@ -1,4 +1,4 @@
-// Package syncer turns the IEEE lists into the published data files.
+// Package syncer turns the IEEE and Bluetooth lists into the published data files.
 package syncer
 
 import (
@@ -14,13 +14,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/parvez/macwho/internal/db"
 )
 
-// Source is one IEEE list. Min is the fewest entries a real download can have.
+// Source is one list. Min is the fewest entries a real download can have.
 type Source struct {
 	Registry, URL string
 	Min           int
@@ -34,19 +33,33 @@ var IEEE = []Source{
 	{"IAB", "https://standards-oui.ieee.org/iab/iab.csv", 4000},
 }
 
+// Bluetooth are the company IDs. The Bluetooth SIG assigns them; this copy has a
+// license that allows publishing it again (web/bluetooth-companies.LICENSE.txt).
+var Bluetooth = Source{db.Bluetooth, "https://raw.githubusercontent.com/NordicSemiconductor/bluetooth-numbers-database/master/v1/company_ids.json", 3500}
+
 type Config struct {
 	Dir     string
 	Sources []Source
-	Client  *http.Client
-	Now     time.Time
+	// Companies is the Bluetooth list. Without a URL it is left out.
+	Companies Source
+	Client    *http.Client
+	Now       time.Time
+	// Warn is told why the Bluetooth list could not be updated.
+	Warn func(error)
 }
+
+const (
+	vendorsF   = "vendors.tsv.gz"
+	companiesF = "bluetooth-companies.tsv.gz"
+	versionF   = "version.json"
+)
 
 const maxList = 100 << 20
 
 func load(dir string) (db.Version, map[string][]db.Entry, error) {
 	var v db.Version
 	old := map[string][]db.Entry{}
-	raw, err := os.ReadFile(filepath.Join(dir, "version.json"))
+	raw, err := os.ReadFile(filepath.Join(dir, versionF))
 	if errors.Is(err, fs.ErrNotExist) {
 		return v, old, nil
 	}
@@ -56,7 +69,7 @@ func load(dir string) (db.Version, map[string][]db.Entry, error) {
 	if err := json.Unmarshal(raw, &v); err != nil {
 		return v, old, fmt.Errorf("old version.json: %w", err)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "vendors.tsv.gz"))
+	data, err := os.ReadFile(filepath.Join(dir, vendorsF))
 	if err != nil {
 		return v, old, err
 	}
@@ -70,7 +83,9 @@ func load(dir string) (db.Version, map[string][]db.Entry, error) {
 	return v, old, nil
 }
 
-func fetch(ctx context.Context, c *http.Client, s Source, prev db.Source, old []db.Entry) ([]db.Entry, db.Source, error) {
+type parser func(io.Reader, string) ([]db.Entry, error)
+
+func download(ctx context.Context, c *http.Client, s Source, parse parser, prev db.Source, old []db.Entry) ([]db.Entry, db.Source, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.URL, nil)
 	if err != nil {
 		return nil, prev, err
@@ -95,7 +110,7 @@ func fetch(ctx context.Context, c *http.Client, s Source, prev db.Source, old []
 	if res.StatusCode != http.StatusOK {
 		return nil, prev, fmt.Errorf("%s: server said %s", s.Registry, res.Status)
 	}
-	entries, err := db.ParseCSV(io.LimitReader(res.Body, maxList), s.Registry)
+	entries, err := parse(io.LimitReader(res.Body, maxList), s.Registry)
 	if err != nil {
 		return nil, prev, err
 	}
@@ -110,8 +125,60 @@ func distinct(es []db.Entry) int {
 	return len(seen)
 }
 
-// Run updates the files in c.Dir and reports whether the data changed. A list
-// that is missing, unreadable or too small leaves the old files alone.
+// fetch downloads a list and rejects one that cannot be right.
+func fetch(ctx context.Context, c *http.Client, s Source, parse parser, prev db.Source, old []db.Entry) ([]db.Entry, db.Source, error) {
+	entries, seen, err := download(ctx, c, s, parse, prev, old)
+	if err != nil {
+		return nil, prev, err
+	}
+	n, before := distinct(entries), distinct(old)
+	if n < s.Min {
+		return nil, prev, fmt.Errorf("%s: only %d entries, expected at least %d", s.Registry, n, s.Min)
+	}
+	if n*100 < before*98 {
+		return nil, prev, fmt.Errorf("%s: fell from %d to %d entries", s.Registry, before, n)
+	}
+	return entries, seen, nil
+}
+
+func encode(entries []db.Entry) ([]byte, string, error) {
+	data, err := db.Encode(entries)
+	if err != nil {
+		return nil, "", err
+	}
+	sum := sha256.Sum256(data)
+	return data, hex.EncodeToString(sum[:]), nil
+}
+
+// companies returns the new Bluetooth list, or nil data if it did not change.
+func companies(ctx context.Context, c Config, prev *db.List) (*db.List, []byte, error) {
+	var last db.List
+	var old []db.Entry
+	if prev != nil {
+		// If the saved file is missing or damaged, start over.
+		if raw, err := os.ReadFile(filepath.Join(c.Dir, companiesF)); err == nil {
+			if old, err = db.Decode(bytes.NewReader(raw)); err == nil {
+				last = *prev
+			}
+		}
+	}
+	entries, seen, err := fetch(ctx, c.Client, c.Companies, db.ParseCompanies, last.Source, old)
+	if err != nil {
+		return nil, nil, err
+	}
+	data, sum, err := encode(entries)
+	if err != nil {
+		return nil, nil, err
+	}
+	if sum == last.SHA256 {
+		return prev, nil, nil
+	}
+	return &db.List{Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(entries), SHA256: sum, Source: seen}, data, nil
+}
+
+// Run updates the files in c.Dir and reports whether the data changed. An IEEE
+// list that is missing, unreadable or too small leaves the old files alone. The
+// same problem with the Bluetooth list only leaves that list alone.
 func Run(ctx context.Context, c Config) (bool, error) {
 	prev, old, err := load(c.Dir)
 	if err != nil {
@@ -120,38 +187,42 @@ func Run(ctx context.Context, c Config) (bool, error) {
 	var all []db.Entry
 	sources := map[string]db.Source{}
 	for _, s := range c.Sources {
-		entries, seen, err := fetch(ctx, c.Client, s, prev.Sources[s.Registry], old[s.Registry])
+		entries, seen, err := fetch(ctx, c.Client, s, db.ParseCSV, prev.Sources[s.Registry], old[s.Registry])
 		if err != nil {
 			return false, err
-		}
-		n, before := distinct(entries), distinct(old[s.Registry])
-		if n < s.Min {
-			return false, fmt.Errorf("%s: only %d entries, expected at least %d", s.Registry, n, s.Min)
-		}
-		if n*100 < before*98 {
-			return false, fmt.Errorf("%s: fell from %d to %d entries", s.Registry, before, n)
 		}
 		all = append(all, entries...)
 		sources[s.Registry] = seen
 	}
-	data, err := db.Encode(all)
+	data, sum, err := encode(all)
 	if err != nil {
 		return false, err
 	}
-	sum := sha256.Sum256(data)
-	v := db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: hex.EncodeToString(sum[:]), Sources: sources}
-	if v.SHA256 == prev.SHA256 {
+	v, files := prev, map[string][]byte{}
+	if sum != prev.SHA256 {
+		v = db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth}
+		files[vendorsF] = data
+	}
+	if c.Companies.URL != "" {
+		list, data, err := companies(ctx, c, prev.Bluetooth)
+		switch {
+		case err != nil && c.Warn != nil:
+			c.Warn(err)
+		case data != nil:
+			v.Bluetooth = list
+			files[companiesF] = data
+		}
+	}
+	if len(files) == 0 {
 		return false, nil
 	}
 	meta, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return false, err
 	}
-	for _, f := range []struct {
-		name string
-		body []byte
-	}{{"vendors.tsv.gz", data}, {"version.json", append(slices.Clip(meta), '\n')}} {
-		if err := os.WriteFile(filepath.Join(c.Dir, f.name), f.body, 0o644); err != nil {
+	files[versionF] = append(meta, '\n')
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(c.Dir, name), body, 0o644); err != nil {
 			return false, err
 		}
 	}

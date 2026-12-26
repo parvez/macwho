@@ -19,12 +19,19 @@ export function parse(input) {
   return /^[0-9A-F]{6,12}$/.test(s) ? s : null;
 }
 
+// A Bluetooth company ID is 0x and up to 4 hex digits.
+export function parseCompany(input) {
+  const m = /^0X([0-9A-F]{1,4})$/.exec(input.trim().toUpperCase());
+  return m && m[1].padStart(4, '0');
+}
+
 export function flags(hex) {
   const first = parseInt(hex.slice(0, 2), 16);
   return { randomized: (first & 2) !== 0, group: (first & 1) !== 0 };
 }
 
-// buildIndex reads the lines of vendors.tsv, which are sorted by prefix.
+// buildIndex reads the lines of vendors.tsv or bluetooth-companies.tsv, which are
+// sorted by prefix or company ID.
 export function buildIndex(tsv) {
   const list = [];
   const by = new Map();

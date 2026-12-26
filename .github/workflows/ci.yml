@@ -37,7 +37,7 @@ jobs:
           sudo apt-get install -y ./dist/macwho_amd64.deb
           test "$(macwho version)" = v0.0.0
   ieee:
-    # Proves IEEE lets GitHub download the real lists. Publishes nothing.
+    # Proves GitHub can download the real lists. Publishes nothing.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -52,3 +52,5 @@ jobs:
           cache: false
       - run: go run ./cmd/macwho-sync -dir "$RUNNER_TEMP/data"
       - run: cat "$RUNNER_TEMP/data/version.json"
+      # A problem with this list is only a warning in a sync, so check it here.
+      - run: test -s "$RUNNER_TEMP/data/bluetooth-companies.tsv.gz"
