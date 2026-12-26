@@ -88,3 +88,25 @@ func TestLookup(t *testing.T) {
 		}
 	}
 }
+
+func TestParseCompanies(t *testing.T) {
+	got, err := ParseCompanies(strings.NewReader(`[{"code":0,"name":"First"},{"code":76,"name":"Apple,  Inc. "}]`), Bluetooth)
+	want := []Entry{{"0000", Bluetooth, "First"}, {"004C", Bluetooth, "Apple, Inc."}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	for name, in := range map[string]string{
+		"error page": "<html>",
+		"cut off":    `[{"code":1,"name":"A"},`,
+		"empty":      "[]",
+		"no code":    `[{"name":"A"}]`,
+		"no name":    `[{"code":1,"name":" "}]`,
+		"too big":    `[{"code":65536,"name":"A"}]`,
+		"negative":   `[{"code":-1,"name":"A"}]`,
+		"twice":      `[{"code":1,"name":"A"},{"code":1,"name":"B"}]`,
+	} {
+		if _, err := ParseCompanies(strings.NewReader(in), Bluetooth); err == nil {
+			t.Errorf("%s: want error", name)
+		}
+	}
+}

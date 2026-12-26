@@ -108,3 +108,87 @@ func TestFirstRunBelowFloor(t *testing.T) {
 		t.Fatalf("want rejection, got %v", err)
 	}
 }
+
+const twoCompanies = `[{"code":76,"name":"Apple, Inc."},{"code":6,"name":"Microsoft"}]`
+
+// withCompanies adds a Bluetooth list to setup's IEEE one.
+func withCompanies(t *testing.T, f, b *fake) (Config, *int, func() []db.Entry) {
+	c, _ := setup(t, f)
+	s := httptest.NewServer(b)
+	t.Cleanup(s.Close)
+	warnings := 0
+	c.Companies = Source{Registry: db.Bluetooth, URL: s.URL, Min: 2}
+	c.Warn = func(error) { warnings++ }
+	return c, &warnings, func() []db.Entry {
+		b, _ := os.ReadFile(filepath.Join(c.Dir, "bluetooth-companies.tsv.gz"))
+		es, _ := db.Decode(bytes.NewReader(b))
+		return es
+	}
+}
+
+func version(t *testing.T, c Config) db.Version {
+	t.Helper()
+	v, _, err := load(c.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func TestCompanies(t *testing.T) {
+	f, b := &fake{rows: 100}, &fake{body: twoCompanies, etag: `"b1"`}
+	c, warnings, saved := withCompanies(t, f, b)
+	run(t, c, true)
+	run(t, c, false)
+	first := version(t, c)
+	if len(saved()) != 2 || first.Bluetooth.Count != 2 || first.Count != 100 {
+		t.Fatalf("%v, %+v", saved(), first)
+	}
+	// Each list changes on its own.
+	c.Now = c.Now.Add(24 * time.Hour)
+	b.body, b.etag = `[{"code":76,"name":"Apple"},{"code":6,"name":"Microsoft"}]`, `"b2"`
+	run(t, c, true)
+	v := version(t, c)
+	if v.SHA256 != first.SHA256 || v.Updated != first.Updated || v.Bluetooth.SHA256 == first.Bluetooth.SHA256 || v.Bluetooth.Updated == first.Updated {
+		t.Fatalf("%+v", v)
+	}
+	f.rows = 101
+	run(t, c, true)
+	if w := version(t, c); w.Count != 101 || *w.Bluetooth != *v.Bluetooth || *warnings != 0 {
+		t.Fatalf("%+v, %d warnings", w, *warnings)
+	}
+}
+
+// A problem with the Bluetooth list must not hold back the IEEE ones.
+func TestBadCompaniesOnlyWarn(t *testing.T) {
+	for name, breakIt := range map[string]func(*fake){
+		"status":     func(b *fake) { b.status = 418 },
+		"error page": func(b *fake) { b.body = "<html>" },
+		"too few":    func(b *fake) { b.body = `[{"code":76,"name":"Apple"}]` },
+	} {
+		f, b := &fake{rows: 100}, &fake{body: twoCompanies}
+		c, warnings, saved := withCompanies(t, f, b)
+		run(t, c, true)
+		breakIt(b)
+		f.rows = 101
+		run(t, c, true)
+		if v := version(t, c); v.Count != 101 || v.Bluetooth == nil || len(saved()) != 2 || *warnings != 1 {
+			t.Errorf("%s: %+v, %v, %d warnings", name, v, saved(), *warnings)
+		}
+	}
+	c, warnings, _ := withCompanies(t, &fake{rows: 100}, &fake{status: 418})
+	run(t, c, true)
+	if v := version(t, c); v.Bluetooth != nil || *warnings != 1 {
+		t.Errorf("first run: %+v, %d warnings", v, *warnings)
+	}
+}
+
+func TestDamagedCompaniesAreReplaced(t *testing.T) {
+	c, _, saved := withCompanies(t, &fake{rows: 100}, &fake{body: twoCompanies, etag: `"b1"`})
+	run(t, c, true)
+	os.WriteFile(filepath.Join(c.Dir, "bluetooth-companies.tsv.gz"), []byte("junk"), 0o644)
+	run(t, c, true)
+	if len(saved()) != 2 {
+		t.Fatal(saved())
+	}
+}

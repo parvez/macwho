@@ -1,4 +1,4 @@
-// Command macwho-sync downloads the IEEE lists and writes the data files.
+// Command macwho-sync downloads the IEEE and Bluetooth lists and writes the data files.
 package main
 
 import (
@@ -13,15 +13,19 @@ import (
 )
 
 func main() {
-	dir := flag.String("dir", "data", "folder holding vendors.tsv.gz and version.json")
+	dir := flag.String("dir", "data", "folder holding the data files")
 	flag.Parse()
 	if err := os.MkdirAll(*dir, 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, "macwho-sync:", err)
 		os.Exit(1)
 	}
 	changed, err := syncer.Run(context.Background(), syncer.Config{
-		Dir: *dir, Sources: syncer.IEEE, Now: time.Now(),
+		Dir: *dir, Sources: syncer.IEEE, Companies: syncer.Bluetooth, Now: time.Now(),
 		Client: &http.Client{Timeout: 5 * time.Minute},
+		Warn: func(err error) {
+			// GitHub shows lines that start like this on the run's page.
+			fmt.Println("::warning::Bluetooth list not updated:", err)
+		},
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "macwho-sync:", err)

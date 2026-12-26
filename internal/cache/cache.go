@@ -1,4 +1,4 @@
-// Package cache keeps a local copy of the vendor list and refreshes it.
+// Package cache keeps a local copy of the lists and refreshes them.
 package cache
 
 import (
@@ -20,11 +20,12 @@ import (
 )
 
 const (
-	every   = 24 * time.Hour
-	maxSize = 100 << 20
-	dataF   = "vendors.tsv.gz"
-	verF    = "version.json"
-	checkF  = "checked"
+	every      = 24 * time.Hour
+	maxSize    = 100 << 20
+	dataF      = "vendors.tsv.gz"
+	companiesF = "bluetooth-companies.tsv.gz"
+	verF       = "version.json"
+	checkF     = "checked"
 )
 
 type Options struct {
@@ -34,33 +35,51 @@ type Options struct {
 	Client         *http.Client
 	// NoCheck uses the saved list without looking for a newer one.
 	NoCheck bool
+	// Companies says that the Bluetooth list is needed, so go online if it was
+	// never saved, as after updating from a macwho that did not have it.
+	Companies bool
 	// OnCheck, if set, runs just before going online.
 	OnCheck func()
 }
 
-// Data is the loaded list. Stale says why it could not be refreshed or saved.
+// Data is the loaded lists. Stale says why they could not be refreshed or saved.
 type Data struct {
-	Index   *db.Index
-	Version db.Version
-	Stale   error
+	Index *db.Index
+	// Companies has the names by Bluetooth company ID (4 uppercase hex digits).
+	// It is nil when that list is missing.
+	Companies map[string]string
+	Version   db.Version
+	Stale     error
 }
 
-func parse(version, data []byte) (*Data, error) {
+func parseVersion(raw []byte) (db.Version, error) {
 	var v db.Version
-	if err := json.Unmarshal(version, &v); err != nil {
-		return nil, fmt.Errorf("version.json: %w", err)
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return v, fmt.Errorf("version.json: %w", err)
 	}
 	if v.Format != db.Format {
-		return nil, fmt.Errorf("list format %d needs a newer macwho", v.Format)
+		return v, fmt.Errorf("list format %d needs a newer macwho", v.Format)
 	}
-	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != v.SHA256 {
+	return v, nil
+}
+
+func decode(data []byte, want string) ([]db.Entry, error) {
+	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != want {
 		return nil, errors.New("checksum does not match")
 	}
-	entries, err := db.Decode(bytes.NewReader(data))
+	return db.Decode(bytes.NewReader(data))
+}
+
+func names(data []byte, want string) (map[string]string, error) {
+	entries, err := decode(data, want)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("Bluetooth list: %w", err)
 	}
-	return &Data{Index: db.NewIndex(entries), Version: v}, nil
+	m := make(map[string]string, len(entries))
+	for _, e := range entries {
+		m[e.Prefix] = e.Name
+	}
+	return m, nil
 }
 
 func read(dir string) *Data {
@@ -69,9 +88,22 @@ func read(dir string) *Data {
 	if err1 != nil || err2 != nil {
 		return nil
 	}
-	d, err := parse(v, b)
+	ver, err := parseVersion(v)
 	if err != nil {
 		return nil
+	}
+	entries, err := decode(b, ver.SHA256)
+	if err != nil {
+		return nil
+	}
+	d := &Data{Index: db.NewIndex(entries), Version: ver}
+	if ver.Bluetooth != nil {
+		if b, err := os.ReadFile(filepath.Join(dir, companiesF)); err == nil {
+			d.Companies, _ = names(b, ver.Bluetooth.SHA256)
+		}
+		if d.Companies == nil {
+			d.Version.Bluetooth = nil // missing or damaged: download it again
+		}
 	}
 	return d
 }
@@ -123,35 +155,71 @@ func recent(o Options) bool {
 	return err == nil && !t.After(o.Now) && o.Now.Sub(t) < every
 }
 
-// refresh returns the current list, saving it if it is new.
+// refresh returns the current lists, saving those that are new.
 func refresh(ctx context.Context, o Options, old *Data) (*Data, error) {
 	ver, err := get(ctx, o, verF)
 	if err != nil {
 		return nil, err
 	}
-	var v db.Version
-	if err := json.Unmarshal(ver, &v); err != nil {
-		return nil, fmt.Errorf("version.json: %w", err)
+	v, err := parseVersion(ver)
+	if err != nil {
+		return nil, err
 	}
+	d := &Data{Version: v}
+	files := map[string][]byte{}
 	if old != nil && v.SHA256 == old.Version.SHA256 {
-		return old, nil
+		d.Index = old.Index
+	} else {
+		data, err := get(ctx, o, dataF)
+		if err != nil {
+			return nil, err
+		}
+		entries, err := decode(data, v.SHA256)
+		if err != nil {
+			return nil, err
+		}
+		d.Index, files[dataF] = db.NewIndex(entries), data
 	}
-	data, err := get(ctx, o, dataF)
-	if err != nil {
-		return nil, err
+
+	var problem error
+	var saved *db.List
+	if old != nil {
+		d.Companies, saved = old.Companies, old.Version.Bluetooth
 	}
-	d, err := parse(ver, data)
-	if err != nil {
-		return nil, err
+	if v.Bluetooth != nil && (saved == nil || v.Bluetooth.SHA256 != saved.SHA256) {
+		data, err := get(ctx, o, companiesF)
+		var m map[string]string
+		if err == nil {
+			m, err = names(data, v.Bluetooth.SHA256)
+		}
+		if err == nil {
+			d.Companies, files[companiesF] = m, data
+		} else {
+			// Addresses still work. Describe the list we have, not the new one.
+			problem, d.Version.Bluetooth = err, saved
+			if ver, err = json.Marshal(d.Version); err != nil {
+				return nil, err
+			}
+		}
+	} else if v.Bluetooth == nil {
+		d.Companies = nil
 	}
-	d.Stale = errors.Join(write(o.Dir, dataF, data), write(o.Dir, verF, ver))
+
+	if len(files) > 0 {
+		for name, body := range files {
+			problem = errors.Join(problem, write(o.Dir, name, body))
+		}
+		problem = errors.Join(problem, write(o.Dir, verF, ver))
+	}
+	d.Stale = problem
 	return d, nil
 }
 
-// Load returns the list, checking for a newer one at most once a day.
+// Load returns the lists, checking for newer ones at most once a day.
 func Load(ctx context.Context, o Options) (*Data, error) {
 	old := read(o.Dir)
-	if o.Offline || (!o.Force && old != nil && (o.NoCheck || recent(o))) {
+	missing := o.Companies && old != nil && old.Companies == nil
+	if o.Offline || (!o.Force && old != nil && !missing && (o.NoCheck || recent(o))) {
 		if old == nil {
 			return nil, errors.New("no saved list; run once without --offline")
 		}

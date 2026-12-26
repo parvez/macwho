@@ -17,6 +17,7 @@ import (
 
 type server struct {
 	data, version []byte
+	companies     []byte
 	down          bool
 	versions      int
 	downloads     int
@@ -40,6 +41,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/vendors.tsv.gz":
 		s.downloads++
 		w.Write(s.data)
+	case "/bluetooth-companies.tsv.gz":
+		w.Write(s.companies)
 	default:
 		http.NotFound(w, r)
 	}
@@ -191,5 +194,73 @@ func TestNoCheck(t *testing.T) {
 	o.Force = true // "macwho update" was asked for, so it checks
 	if n, _ := name(t, o); n != "New Co" {
 		t.Fatal(n)
+	}
+}
+
+// publishCompanies adds a Bluetooth list to what publish made.
+func (s *server) publishCompanies(name string) {
+	s.companies, _ = db.Encode([]db.Entry{{Prefix: "004C", Registry: db.Bluetooth, Name: name}})
+	sum := sha256.Sum256(s.companies)
+	var v db.Version
+	json.Unmarshal(s.version, &v)
+	v.Bluetooth = &db.List{Count: 1, SHA256: hex.EncodeToString(sum[:])}
+	s.version, _ = json.Marshal(v)
+}
+
+func load(t *testing.T, o Options) *Data {
+	t.Helper()
+	d, err := Load(context.Background(), o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+// A copy saved before the Bluetooth list existed has to get it when it is
+// needed, without waiting a day, and without downloading the big list again.
+func TestCompaniesAfterUpgrade(t *testing.T) {
+	s, o := setup(t)
+	load(t, o)
+	s.publishCompanies("Apple")
+	if d := load(t, o); d.Companies != nil || s.versions != 1 {
+		t.Fatalf("an address asked the server: %d", s.versions)
+	}
+	o.Companies = true
+	o.Offline = true
+	if d := load(t, o); d.Companies != nil || s.versions != 1 {
+		t.Fatal("offline asked the server")
+	}
+	o.Offline = false
+	for range 2 {
+		if d := load(t, o); d.Companies["004C"] != "Apple" || d.Stale != nil {
+			t.Fatalf("%v, %v", d.Companies, d.Stale)
+		}
+	}
+	if s.versions != 2 || s.downloads != 1 {
+		t.Fatalf("%d checks, %d downloads", s.versions, s.downloads)
+	}
+}
+
+func TestBadCompaniesKeepTheOldOnes(t *testing.T) {
+	s, o := setup(t)
+	s.publishCompanies("Old")
+	load(t, o)
+	s.publish("New Co")
+	s.publishCompanies("New")
+	good := s.companies
+	s.companies = []byte("junk")
+	o.Now = o.Now.Add(25 * time.Hour)
+	d := load(t, o)
+	if d.Index.Lookup("08EA40").Vendors[0] != "New Co" || d.Companies["004C"] != "Old" || d.Stale == nil {
+		t.Fatalf("%v, %v", d.Companies, d.Stale)
+	}
+	// Both are saved in a state that can be read, and the next check repairs it.
+	if d := load(t, o); d.Index.Lookup("08EA40").Vendors[0] != "New Co" || d.Companies["004C"] != "Old" {
+		t.Fatalf("saved: %v", d.Companies)
+	}
+	s.companies = good
+	o.Now = o.Now.Add(25 * time.Hour)
+	if d := load(t, o); d.Companies["004C"] != "New" || d.Stale != nil {
+		t.Fatalf("%v, %v", d.Companies, d.Stale)
 	}
 }

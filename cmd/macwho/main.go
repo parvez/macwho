@@ -1,4 +1,4 @@
-// Command macwho says which company made a network device.
+// Command macwho says which company made a network or Bluetooth device.
 package main
 
 import (
@@ -13,12 +13,13 @@ import (
 	"time"
 
 	"github.com/parvez/macwho/internal/cache"
+	"github.com/parvez/macwho/internal/db"
 	"github.com/parvez/macwho/internal/mac"
 )
 
 var version = "dev"
 
-const usage = `usage: macwho [options] <mac or prefix>...
+const usage = `usage: macwho [options] <mac, prefix or 0x company ID>...
        <command> | macwho [options]
        macwho update
        macwho version
@@ -28,6 +29,8 @@ options:
   --no-check  do not look for a newer list (or set MACWHO_NO_CHECK=1)
   --quiet     hide the notice about that check (or set MACWHO_QUIET=1)
   --offline   never use the network
+
+A Bluetooth company ID starts with 0x, for example: macwho 0x004C
 
 With no address, macwho looks up every one in the text piped to it, for
 example: arp -a | macwho
@@ -141,15 +144,26 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 
-	var addrs []mac.Addr
+	// One for each input: an address, or the 4 digits of a company ID.
+	type query struct {
+		addr    mac.Addr
+		company string
+	}
+	var queries []query
+	var companies bool
 	if !update {
 		for _, in := range inputs {
+			if id, ok := mac.ParseCompany(in); ok {
+				queries = append(queries, query{company: id})
+				companies = true
+				continue
+			}
 			a, err := mac.Parse(in)
 			if err != nil {
 				fmt.Fprintln(stderr, "macwho:", err)
 				return 2
 			}
-			addrs = append(addrs, a)
+			queries = append(queries, query{addr: a})
 		}
 	}
 
@@ -158,7 +172,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "macwho:", err)
 		return 3
 	}
-	o.Offline, o.Force, o.NoCheck = offline, update, noCheck
+	o.Offline, o.Force, o.NoCheck, o.Companies = offline, update, noCheck, companies
 	// "update" asks for the check, so it needs no notice. Errors go to stderr
 	// too, which keeps results clean for programs.
 	if !quiet && !update {
@@ -179,18 +193,36 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return 3
 		}
 		fmt.Fprintf(stdout, "%d entries, updated %s\n", d.Version.Count, d.Version.Updated)
+		if b := d.Version.Bluetooth; b != nil {
+			fmt.Fprintf(stdout, "%d Bluetooth companies, updated %s\n", b.Count, b.Updated)
+		}
 		return 0
+	}
+	if companies && d.Companies == nil {
+		if offline {
+			fmt.Fprintln(stderr, "macwho: no saved Bluetooth company list; run once without --offline")
+		} else {
+			fmt.Fprintln(stderr, "macwho: no Bluetooth company list available")
+		}
+		return 3
 	}
 
 	code := 0
-	for i, a := range addrs {
-		r := d.Index.Lookup(a.Hex)
+	for i, q := range queries {
+		var r db.Result
+		if q.company == "" {
+			r = d.Index.Lookup(q.addr.Hex)
+		} else if name := d.Companies[q.company]; name != "" {
+			r = db.Result{Prefix: "0x" + q.company, Registry: db.Bluetooth, Vendors: []string{name}}
+		}
 		out := answer{Input: inputs[i], Prefix: r.Prefix, Registry: r.Registry, Vendors: []string{}, Shared: []shared{}}
 		if len(r.Vendors) > 0 {
 			out.Vendor, out.Vendors = r.Vendors[0], r.Vendors
 		} else {
-			// Only when unlisted: a few old registrations use these bits.
-			out.Group, out.Randomized = a.Group(), a.Randomized()
+			if q.company == "" {
+				// Only when unlisted: a few old registrations use these bits.
+				out.Group, out.Randomized = q.addr.Group(), q.addr.Randomized()
+			}
 			for _, e := range r.Shared {
 				out.Shared = append(out.Shared, shared{e.Prefix, e.Name})
 			}
@@ -199,7 +231,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		switch {
 		case asJSON:
 			_ = json.NewEncoder(stdout).Encode(out)
-		case piped || len(addrs) > 1:
+		case piped || len(queries) > 1:
 			fmt.Fprintf(stdout, "%s\t%s\n", out.Input, out.text())
 		default:
 			fmt.Fprintln(stdout, out.text())
