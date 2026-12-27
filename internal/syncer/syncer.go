@@ -254,32 +254,40 @@ func messages(c Config, prev *db.List) (*db.List, []byte, error) {
 	return &db.List{Updated: c.Now.UTC().Format(time.RFC3339), Count: len(all), SHA256: sum}, data, nil
 }
 
-// Run updates the files in c.Dir and reports whether the data changed. An IEEE
-// list that is missing, unreadable or too small leaves the old files alone. The
-// same problem with a Bluetooth list only leaves that list alone.
-func Run(ctx context.Context, c Config) (bool, error) {
-	prev, old, err := load(c.Dir)
-	if err != nil {
-		return false, err
-	}
+// addresses gets the IEEE registries, or no data if they are the same.
+func addresses(ctx context.Context, c Config, prev db.Version, old map[string][]db.Entry) (db.Version, []byte, error) {
 	var all []db.Entry
 	sources := map[string]db.Source{}
 	for _, s := range c.Sources {
 		entries, seen, err := fetch(ctx, c.Client, s, db.ParseCSV, prev.Sources[s.Registry], old[s.Registry])
 		if err != nil {
-			return false, err
+			return prev, nil, err
 		}
 		all = append(all, entries...)
 		sources[s.Registry] = seen
 	}
 	data, sum, err := encode(all)
+	if err != nil || sum == prev.SHA256 {
+		return prev, nil, err
+	}
+	return db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth, Services: prev.Services, Names: prev.Names, Messages: prev.Messages}, data, nil
+}
+
+// Run updates the files in c.Dir and reports whether the data changed. A
+// list that is missing, unreadable or too small stays as it was, and the others
+// still update. An IEEE list with that problem is also returned as an error.
+func Run(ctx context.Context, c Config) (bool, error) {
+	prev, old, err := load(c.Dir)
 	if err != nil {
 		return false, err
 	}
 	v, files := prev, map[string][]byte{}
-	if sum != prev.SHA256 {
-		v = db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth, Services: prev.Services, Names: prev.Names, Messages: prev.Messages}
-		files[vendorsF] = data
+	next, data, addrErr := addresses(ctx, c, prev, old)
+	switch {
+	case addrErr != nil && prev.SHA256 == "":
+		return false, addrErr // nothing to keep yet
+	case data != nil:
+		v, files[vendorsF] = next, data
 	}
 	for _, l := range []struct {
 		file    string
@@ -309,7 +317,7 @@ func Run(ctx context.Context, c Config) (bool, error) {
 		}
 	}
 	if len(files) == 0 {
-		return false, nil
+		return false, addrErr
 	}
 	meta, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
@@ -321,5 +329,5 @@ func Run(ctx context.Context, c Config) (bool, error) {
 			return false, err
 		}
 	}
-	return true, nil
+	return true, addrErr
 }
