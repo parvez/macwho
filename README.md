@@ -51,6 +51,7 @@ macwho 08EA40                # the first 6 digits are enough for most
 arp -a | macwho              # every address in the piped text
 macwho 0x004C                # a Bluetooth company ID
 macwho service:FD5A          # a Bluetooth service
+macwho 0x004C:12021003       # what a Bluetooth broadcast means
 macwho --json 08EA40         # for programs: one JSON object per line
 macwho --offline 08EA40      # never use the network
 macwho update                # check for a newer list now
@@ -88,10 +89,27 @@ With `--json`, the `registry` of a company ID is `Bluetooth`. The ID can belong 
 
 Devices can also broadcast services. Some belong to one company, so they name the maker too: `macwho service:FD5A` prints `Samsung Electronics Co., Ltd.` Others are standard and say what the device does: `macwho service:180D` prints `standard service: Heart Rate`. The long form, `0000fd5a-0000-1000-8000-00805f9b34fb`, works as well. With `--json`, a standard service has its name in `service` and an empty `vendor`.
 
+### What a broadcast means
+
+Some broadcasts say what the device is. Add the data after the company ID or service, as apps such as nRF Connect show it:
+
+```
+$ macwho 0x004C:12021003
+Apple, Inc.: AirTag, Owner nearby
+$ macwho service:FEED:0200fd3e5b4c9e3859de
+Tile, Inc.: Tile
+```
+
+For a whole raw packet, use `packet:`, as in `macwho packet:07FF4C0012021003`. It prints a line for each message in the packet, and `--json` lists them in `messages`.
+
+"Owner nearby" and "Away from its owner" are about the owner's phone, not about you. "(likely)" means that only one source says so. Anyone can send a fake broadcast, so don't rely on this for safety.
+
+The rules are in [messages/messages.tsv](messages/messages.tsv), each with its source. [messages/messages-prompt.md](messages/messages-prompt.md) is the prompt for updating them with an AI assistant.
+
 ## Link to a result
 
-Put the address, prefix, company name, company ID or service after a `#`: <https://parvez.github.io/macwho/#08EA40>. The page also updates its own address as you type, so you can copy it. Browsers do not send the part after `#` to the server.
+Put the address, prefix, company name, company ID, service or broadcast after a `#`: <https://parvez.github.io/macwho/#08EA40>. The page also updates its own address as you type, so you can copy it. Browsers do not send the part after `#` to the server.
 
 ## License
 
-The code is under the [MIT license](LICENSE). The vendor list is IEEE's data and the Bluetooth lists are the Bluetooth SIG's. The license here does not cover them.
+The code is under the [MIT license](LICENSE). The vendor list is IEEE's data and the Bluetooth lists are the Bluetooth SIG's. The license here does not cover them. The rules in `messages` build on work by others, credited in its [NOTICE](messages/NOTICE).

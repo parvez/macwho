@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, parseCompany, parseService, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
+import { readFileSync } from 'node:fs';
+import { parse, parseCompany, parseService, parseMessage, messagesOf, buildRules, match, meaning, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
 
 const ix = buildIndex([
   '001122\tMA-L\tOther',
@@ -63,4 +64,25 @@ test('Bluetooth services', () => {
   assert.equal(parseService('service:f'), '000F');
   for (const s of ['', 'service:', 'FD5A', '0xFD5A', 'service:FD5A0', 'service:xyz', '6e400001-b5a3-f393-e0a9-e50e24dcca9e', 'service'])
     assert.equal(parseService(s), null, s);
+});
+
+const read = (name) => readFileSync(new URL(`../messages/${name}`, import.meta.url), 'utf8')
+  .split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((l) => l.split('\t'));
+
+test('says what broadcasts mean, like the command', () => {
+  // The published file has the ID first.
+  const rules = buildRules(read('messages.tsv').map(([kind, id, ...rest]) => [id, kind, ...rest].join('\t')).join('\n'));
+  for (const [input, want] of read('examples.tsv')) {
+    const got = parseMessage(input).flatMap((p) => messagesOf(p).map((d) => {
+      const r = match(rules, p, d);
+      return r ? meaning(r) : 'unknown';
+    }));
+    assert.equal(got.join('; '), want, input);
+  }
+});
+
+test('other input is not a broadcast', () => {
+  for (const s of ['', '0x004C', '0x004C:', '0x004C:1', '0x004C:zz', '0x1004C:12', 'service:FD5A', 'service:XYZ:12', '08:EA:40:12:34:56',
+    'packet:', 'packet:zz', 'packet:00', 'packet:09FF4C00', '004C:1202', 'Apple'])
+    assert.equal(parseMessage(s), null, s);
 });

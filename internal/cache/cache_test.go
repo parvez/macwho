@@ -19,6 +19,7 @@ type server struct {
 	data, version []byte
 	companies     []byte
 	services      []byte
+	messages      []byte
 	down          bool
 	versions      int
 	downloads     int
@@ -46,6 +47,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write(s.companies)
 	case "/bluetooth-services.tsv.gz":
 		w.Write(s.services)
+	case "/bluetooth-messages.tsv.gz":
+		w.Write(s.messages)
 	default:
 		http.NotFound(w, r)
 	}
@@ -288,6 +291,32 @@ func TestServicesAfterUpgrade(t *testing.T) {
 		d := load(t, o)
 		if d.Services["FD5A"].Name != "Samsung" || d.Companies["004C"].Name != "Apple" || d.Stale != nil {
 			t.Fatalf("%v, %v, %v", d.Services, d.Companies, d.Stale)
+		}
+	}
+	if s.versions != 2 || s.downloads != 1 {
+		t.Fatalf("%d checks, %d downloads", s.versions, s.downloads)
+	}
+}
+
+func TestMessagesAfterUpgrade(t *testing.T) {
+	s, o := setup(t)
+	s.publishCompanies("Apple")
+	load(t, o)
+	s.messages, _ = db.Encode([]db.Entry{
+		{Prefix: "004C", Registry: "company", Name: "12\tFF\tTag\t\treported\thttps://x"},
+		{Prefix: "004C", Registry: "something new", Name: "12\tFF\tTag\t\treported\thttps://x"},
+	})
+	sum := sha256.Sum256(s.messages)
+	var v db.Version
+	json.Unmarshal(s.version, &v)
+	v.Messages = &db.List{Count: 2, SHA256: hex.EncodeToString(sum[:])}
+	s.version, _ = json.Marshal(v)
+	o.Messages = true
+	for range 2 {
+		// A rule that this version does not know is left out.
+		d := load(t, o)
+		if len(d.Messages) != 1 || d.Messages[0].Type != "Tag" || d.Companies["004C"].Name != "Apple" || d.Stale != nil {
+			t.Fatalf("%v, %v, %v", d.Messages, d.Companies, d.Stale)
 		}
 	}
 	if s.versions != 2 || s.downloads != 1 {

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/parvez/macwho/internal/db"
+	"github.com/parvez/macwho/internal/message"
 )
 
 // Source is one list. Min is the fewest entries a real download can have.
@@ -55,8 +56,10 @@ type Config struct {
 	Sources []Source
 	// The Bluetooth lists. Without sources they are left out.
 	Companies, Services, Names []Source
-	Client                     *http.Client
-	Now                        time.Time
+	// Messages is the file that says what broadcasts mean. Empty leaves it out.
+	Messages string
+	Client   *http.Client
+	Now      time.Time
 	// Warn is told why a Bluetooth list could not be updated.
 	Warn func(error)
 }
@@ -66,6 +69,7 @@ const (
 	companiesF = "bluetooth-companies.tsv.gz"
 	servicesF  = "bluetooth-services.tsv.gz"
 	namesF     = "bluetooth-names.tsv.gz"
+	messagesF  = "bluetooth-messages.tsv.gz"
 	versionF   = "version.json"
 )
 
@@ -222,6 +226,34 @@ func bluetooth(ctx context.Context, c Config, file string, sources []Source, pre
 	return &db.List{Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum}, data, nil
 }
 
+// messages makes the published copy of c.Messages, or nothing if it is the same
+// as the one there.
+func messages(c Config, prev *db.List) (*db.List, []byte, error) {
+	f, err := os.Open(c.Messages)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer f.Close()
+	rules, err := message.Parse(f)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", c.Messages, err)
+	}
+	var all []db.Entry
+	for _, r := range rules {
+		all = append(all, r.Entry())
+	}
+	data, sum, err := encode(all)
+	if err != nil {
+		return nil, nil, err
+	}
+	if prev != nil && prev.SHA256 == sum {
+		if old, err := os.ReadFile(filepath.Join(c.Dir, messagesF)); err == nil && bytes.Equal(old, data) {
+			return prev, nil, nil
+		}
+	}
+	return &db.List{Updated: c.Now.UTC().Format(time.RFC3339), Count: len(all), SHA256: sum}, data, nil
+}
+
 // Run updates the files in c.Dir and reports whether the data changed. An IEEE
 // list that is missing, unreadable or too small leaves the old files alone. The
 // same problem with a Bluetooth list only leaves that list alone.
@@ -246,7 +278,7 @@ func Run(ctx context.Context, c Config) (bool, error) {
 	}
 	v, files := prev, map[string][]byte{}
 	if sum != prev.SHA256 {
-		v = db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth, Services: prev.Services, Names: prev.Names}
+		v = db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth, Services: prev.Services, Names: prev.Names, Messages: prev.Messages}
 		files[vendorsF] = data
 	}
 	for _, l := range []struct {
@@ -264,6 +296,16 @@ func Run(ctx context.Context, c Config) (bool, error) {
 		case data != nil:
 			*l.list = list
 			files[l.file] = data
+		}
+	}
+	if c.Messages != "" {
+		list, data, err := messages(c, v.Messages)
+		switch {
+		case err != nil && c.Warn != nil:
+			c.Warn(err)
+		case data != nil:
+			v.Messages = list
+			files[messagesF] = data
 		}
 	}
 	if len(files) == 0 {

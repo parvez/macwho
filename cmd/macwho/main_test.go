@@ -159,3 +159,56 @@ func TestCompany(t *testing.T) {
 		}
 	}
 }
+
+func TestBroadcast(t *testing.T) {
+	cached(t)
+	var out, errs bytes.Buffer
+	if c := run([]string{"0x004C:12021003", "--offline"}, nil, &out, &errs); c != 3 {
+		t.Fatalf("no list: %d %q", c, errs.String())
+	}
+	dir := os.Getenv("MACWHO_CACHE")
+	var v db.Version
+	raw, _ := os.ReadFile(filepath.Join(dir, "version.json"))
+	json.Unmarshal(raw, &v)
+	save := func(file string, entries ...db.Entry) *db.List {
+		data, _ := db.Encode(entries)
+		os.WriteFile(filepath.Join(dir, file), data, 0o644)
+		sum := sha256.Sum256(data)
+		return &db.List{Count: len(entries), SHA256: hex.EncodeToString(sum[:])}
+	}
+	v.Bluetooth = save("bluetooth-companies.tsv.gz", db.Entry{Prefix: "004C", Registry: db.Bluetooth, Name: "Apple, Inc."})
+	v.Services = save("bluetooth-services.tsv.gz",
+		db.Entry{Prefix: "FEED", Registry: db.Member, Name: "Tile, Inc."}, db.Entry{Prefix: "180D", Registry: db.Service, Name: "Heart Rate"})
+	v.Messages = save("bluetooth-messages.tsv.gz",
+		db.Entry{Prefix: "004C", Registry: "company", Name: "1202\tFFFF\tAirTag\tOwner nearby\tconfirmed\thttps://x"},
+		db.Entry{Prefix: "FEED", Registry: "service", Name: "02\tFF\tTile\t\treported\thttps://x"})
+	raw, _ = json.Marshal(v)
+	os.WriteFile(filepath.Join(dir, "version.json"), raw, 0o644)
+
+	for _, c := range []struct {
+		args []string
+		in   string
+		code int
+		out  string
+	}{
+		{[]string{"0x004C:12021003"}, "", 0, "Apple, Inc.: AirTag, Owner nearby\n"},
+		{[]string{"0x004C:0100"}, "", 1, "Apple, Inc.: unknown message\n"},
+		{[]string{"0x1234:0100"}, "", 1, "0x1234: unknown message\n"},
+		{[]string{"service:FEED:0200"}, "", 0, "Tile, Inc.: Tile (likely)\n"},
+		{[]string{"packet:03030D1807FF4C0012021003"}, "", 0, "Apple, Inc.: AirTag, Owner nearby\nHeart Rate: standard service\n"},
+		{[]string{"packet:03030D1807FF4C0012021003", "0x004C"}, "", 0,
+			"packet:03030D1807FF4C0012021003\tApple, Inc.: AirTag, Owner nearby; Heart Rate: standard service\n0x004C\tApple, Inc.\n"},
+		{nil, "packet:07FF4C0012021003\nservice:FEED:0200\n", 0,
+			"packet:07FF4C0012021003\tApple, Inc.: AirTag, Owner nearby\nservice:FEED:0200\tTile, Inc.: Tile (likely)\n"},
+		{[]string{"--json", "0x004C:12021003"}, "", 0,
+			`{"input":"0x004C:12021003","prefix":"","registry":"","vendor":"Apple, Inc.","vendors":["Apple, Inc."],"randomized":false,"group":false,"shared":[],` +
+				`"messages":[{"id":"0x004C","registry":"Bluetooth","name":"Apple, Inc.","data":"12021003","type":"AirTag","status":"Owner nearby","confidence":"confirmed","source":"https://x"}]}` + "\n"},
+	} {
+		out.Reset()
+		errs.Reset()
+		code := run(append(c.args, "--offline"), strings.NewReader(c.in), &out, &errs)
+		if code != c.code || out.String() != c.out {
+			t.Errorf("%v: code %d, out %q, err %q", c.args, code, out.String(), errs.String())
+		}
+	}
+}

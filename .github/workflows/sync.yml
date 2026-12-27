@@ -9,6 +9,7 @@ on:
       - .github/workflows/sync.yml
       - cmd/macwho-sync/**
       - internal/**
+      - messages/messages.tsv
       - web/**
       - scripts/apt-repo.sh
       - scripts/publish-apt.sh

@@ -51,6 +51,8 @@ type Version struct {
 	Bluetooth *List `json:"bluetooth,omitempty"`
 	Services  *List `json:"bluetooth_services,omitempty"`
 	Names     *List `json:"bluetooth_names,omitempty"`
+	// What broadcasts mean. See the message package.
+	Messages *List `json:"bluetooth_messages,omitempty"`
 }
 
 // List describes one of the Bluetooth files.

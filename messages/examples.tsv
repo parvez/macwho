@@ -1,0 +1,33 @@
+# Broadcasts and what macwho must say about them. The Go and the web tests both use these.
+# real = seen from a real device
+0x004C:12021003	AirTag, Owner nearby	real
+0x004C:12020001	Apple device, Owner nearby	real
+service:FEED:0200fd3e5b4c9e3859de	Tile	real
+0x004C:12191000	AirTag, Away from its owner
+0x004C:1219D000	AirTag, Away from its owner
+0x004C:12022000	Find My accessory, Owner nearby (likely)
+0x004C:12193000	AirPods, Away from its owner (likely)
+0x004C:0215000102030405060708090A0B0C0D0E0F00010002C5	iBeacon
+0x4c: 0x10 05 01 18 00 00 00	Apple device, Nearby Info
+0x004C:1005011800000012021003	Apple device, Nearby Info; AirTag, Owner nearby
+0x004C:1202	unknown
+0x004C:FF00	unknown
+0x0006:0109202200	Windows desktop
+0x0006:010F202200	Windows laptop
+0x0006:012F202200	Windows laptop
+0x0006:0102	unknown
+service:FD5A:11000000	Samsung SmartTag, Just left its owner
+service:FD5A:13000000	Samsung SmartTag, Away from its owner
+service:FD5A:14000000	Samsung SmartTag
+service:FD5A:15000000	Samsung SmartTag, Owner nearby
+service:FEAA:00EE	Eddystone beacon, Sends an ID
+service:FEAA:41EE	Find Hub device, Away from its owner
+service:FCB2:0101	Tracker on Apple's network, Owner nearby
+service:FCB2:0200	Tracker on Google's network, Away from its owner
+service:FCB2:0901	Tracker, Owner nearby
+service:FFFF:00	unknown
+packet:07FF4C0012021003	AirTag, Owner nearby
+packet:02010607FF4C0012021003	AirTag, Owner nearby
+packet:020106030325FA	Pebblebee (likely)
+packet:020106030333FE0A1633FE01020304050607	Chipolo (likely)
+packet:0201060303EDFE0D16EDFE0200FD3E5B4C9E3859DE	Tile

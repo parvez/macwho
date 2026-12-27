@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/parvez/macwho/internal/db"
+	"github.com/parvez/macwho/internal/message"
 )
 
 const (
@@ -25,6 +26,7 @@ const (
 	dataF      = "vendors.tsv.gz"
 	companiesF = "bluetooth-companies.tsv.gz"
 	servicesF  = "bluetooth-services.tsv.gz"
+	messagesF  = "bluetooth-messages.tsv.gz"
 	verF       = "version.json"
 	checkF     = "checked"
 )
@@ -38,7 +40,7 @@ type Options struct {
 	NoCheck bool
 	// These say that a Bluetooth list is needed, so go online if it was never
 	// saved, as after updating from a macwho that did not have it.
-	Companies, Services bool
+	Companies, Services, Messages bool
 	// OnCheck, if set, runs just before going online.
 	OnCheck func()
 }
@@ -49,8 +51,10 @@ type Data struct {
 	// The Bluetooth companies and services by number (4 uppercase hex digits).
 	// Each is nil when that list is missing.
 	Companies, Services map[string]db.Entry
-	Version             db.Version
-	Stale               error
+	// What Bluetooth broadcasts mean, or nil when that list is missing.
+	Messages []message.Rule
+	Version  db.Version
+	Stale    error
 }
 
 func parseVersion(raw []byte) (db.Version, error) {
@@ -71,31 +75,54 @@ func decode(data []byte, want string) ([]db.Entry, error) {
 	return db.Decode(bytes.NewReader(data))
 }
 
-func byNumber(data []byte, want string) (map[string]db.Entry, error) {
-	entries, err := decode(data, want)
-	if err != nil {
-		return nil, fmt.Errorf("Bluetooth list: %w", err)
-	}
+func byNumber(entries []db.Entry) map[string]db.Entry {
 	m := make(map[string]db.Entry, len(entries))
 	for _, e := range entries {
 		m[e.Prefix] = e
 	}
-	return m, nil
+	return m
+}
+
+// rules leaves out what this version does not understand, so that the list can
+// get new kinds of rules.
+func rules(entries []db.Entry) []message.Rule {
+	out := []message.Rule{}
+	for _, e := range entries {
+		if r, err := message.FromEntry(e); err == nil {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // part is one of the Bluetooth lists: its file, its place in version.json and
-// its entries.
+// how to keep its entries in Data.
 type part struct {
 	file string
 	list **db.List
-	all  *map[string]db.Entry
+	set  func([]db.Entry)
+	copy func(from *Data)
 }
 
 func (d *Data) parts() []part {
 	return []part{
-		{companiesF, &d.Version.Bluetooth, &d.Companies},
-		{servicesF, &d.Version.Services, &d.Services},
+		{companiesF, &d.Version.Bluetooth,
+			func(e []db.Entry) { d.Companies = byNumber(e) }, func(from *Data) { d.Companies = from.Companies }},
+		{servicesF, &d.Version.Services,
+			func(e []db.Entry) { d.Services = byNumber(e) }, func(from *Data) { d.Services = from.Services }},
+		{messagesF, &d.Version.Messages,
+			func(e []db.Entry) { d.Messages = rules(e) }, func(from *Data) { d.Messages = from.Messages }},
 	}
+}
+
+// fill decodes a Bluetooth list into Data.
+func (p part) fill(data []byte) error {
+	entries, err := decode(data, (*p.list).SHA256)
+	if err != nil {
+		return fmt.Errorf("Bluetooth list: %w", err)
+	}
+	p.set(entries)
+	return nil
 }
 
 func read(dir string) *Data {
@@ -117,10 +144,8 @@ func read(dir string) *Data {
 		if *p.list == nil {
 			continue
 		}
-		if b, err := os.ReadFile(filepath.Join(dir, p.file)); err == nil {
-			*p.all, _ = byNumber(b, (*p.list).SHA256)
-		}
-		if *p.all == nil {
+		b, err := os.ReadFile(filepath.Join(dir, p.file))
+		if err != nil || p.fill(b) != nil {
 			*p.list = nil // missing or damaged: download it again
 		}
 	}
@@ -211,21 +236,21 @@ func refresh(ctx context.Context, o Options, old *Data) (*Data, error) {
 		}
 		have := *had[i].list
 		if have != nil && have.SHA256 == (*p.list).SHA256 {
-			*p.all = *had[i].all
+			p.copy(old)
 			continue
 		}
 		data, err := get(ctx, o, p.file)
-		var m map[string]db.Entry
 		if err == nil {
-			m, err = byNumber(data, (*p.list).SHA256)
+			err = p.fill(data)
 		}
 		if err == nil {
-			*p.all, files[p.file] = m, data
+			files[p.file] = data
 			continue
 		}
 		// Addresses still work. Describe the list we have, not the new one.
 		problem = errors.Join(problem, err)
-		*p.list, *p.all = have, *had[i].all
+		*p.list = have
+		p.copy(old)
 	}
 	if problem != nil {
 		if ver, err = json.Marshal(d.Version); err != nil {
@@ -246,7 +271,7 @@ func refresh(ctx context.Context, o Options, old *Data) (*Data, error) {
 // Load returns the lists, checking for newer ones at most once a day.
 func Load(ctx context.Context, o Options) (*Data, error) {
 	old := read(o.Dir)
-	missing := old != nil && (o.Companies && old.Companies == nil || o.Services && old.Services == nil)
+	missing := old != nil && (o.Companies && old.Companies == nil || o.Services && old.Services == nil || o.Messages && old.Messages == nil)
 	if o.Offline || (!o.Force && old != nil && !missing && (o.NoCheck || recent(o))) {
 		if old == nil {
 			return nil, errors.New("no saved list; run once without --offline")

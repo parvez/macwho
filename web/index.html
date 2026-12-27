@@ -19,16 +19,17 @@
 </head>
 <body>
 <h1>macwho: MAC address lookup</h1>
-<p>Who made this network device? Type a MAC address, its first 6 digits, or a company name. For Bluetooth, type a company ID such as 0x004C or a service such as service:FD5A.</p>
+<p>Who made this network device? Type a MAC address, its first 6 digits, or a company name. For Bluetooth, type a company ID such as 0x004C or a service such as service:FD5A. Add the data of a broadcast, such as 0x004C:12021003, to see what it means.</p>
 <input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="08:EA:40:12:34:56" aria-label="MAC address, company name, Bluetooth company ID or service">
 <p id="status" role="status">Loading the list…</p>
 <table><tbody id="rows"></tbody></table>
 <p><small>The address list comes from IEEE's public registry. The Bluetooth company IDs and services come
-from the <a href="https://bitbucket.org/bluetooth-SIG/public">Bluetooth SIG</a>. Your search stays in your browser.
+from the <a href="https://bitbucket.org/bluetooth-SIG/public">Bluetooth SIG</a>.
+What broadcasts mean comes from <a href="https://github.com/parvez/macwho/blob/main/messages/messages.tsv">these sources</a>. Your search stays in your browser.
 To share a result, copy the page's address.
 <a href="https://github.com/parvez/macwho">Command-line tool and source</a></small></p>
 <script type="module">
-import { parse, parseCompany, parseService, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
+import { parse, parseCompany, parseService, parseMessage, messagesOf, buildRules, match, meaning, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
 
 const q = document.getElementById('q');
 const status = document.getElementById('status');
@@ -50,15 +51,16 @@ try {
     return res;
   };
   const version = await (await get('version.json')).json();
-  const load = async (name) => {
+  const load = async (name, build = buildIndex) => {
     const body = (await get(name)).body.pipeThrough(new DecompressionStream('gzip'));
-    return buildIndex(await new Response(body).text());
+    return build(await new Response(body).text());
   };
   // Addresses still work without the Bluetooth lists.
-  const [ix, bt, sv] = await Promise.all([
+  const [ix, bt, sv, rules] = await Promise.all([
     load('vendors.tsv.gz'),
     version.bluetooth ? load('bluetooth-companies.tsv.gz').catch(() => null) : null,
     version.bluetooth_services ? load('bluetooth-services.tsv.gz').catch(() => null) : null,
+    version.bluetooth_messages ? load('bluetooth-messages.tsv.gz', buildRules).catch(() => null) : null,
   ]);
   const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
   const ready = `${plural(version.count, 'block', 'blocks')}, updated ${version.updated.slice(0, 10)}.`
@@ -68,9 +70,23 @@ try {
   const asService = (e) => ({ prefix: `service:${e.prefix}`, name: e.name });
   const byCompany = (e) => e.registry === 'Bluetooth member';
 
+  // What each message in a broadcast says, after the name of its company or service.
+  const explain = (part) => {
+    const service = part.kind === 'service';
+    const e = (service ? sv : bt)?.by.get(part.id)?.[0];
+    const { prefix } = (service ? asService : withId)({ prefix: part.id });
+    return messagesOf(part).map((data) => {
+      const r = match(rules, part, data);
+      const text = r ? meaning(r) : service && e && !byCompany(e) ? 'standard service' : data.length ? 'unknown message' : 'no data';
+      return { prefix, name: e ? `${e.name}: ${text}` : text };
+    });
+  };
+
   const update = () => {
     const text = q.value.trim();
     if (text.length < 2) return show(ready);
+    const parts = parseMessage(text);
+    if (parts) return rules ? show('Bluetooth broadcast', parts.flatMap(explain)) : show('The list of Bluetooth messages could not be loaded.');
     const id = parseCompany(text);
     if (id) {
       if (!bt) return show('The Bluetooth company list could not be loaded.');
