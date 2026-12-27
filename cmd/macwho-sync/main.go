@@ -28,9 +28,9 @@ func main() {
 			fmt.Println("::warning::Bluetooth list not updated:", err)
 		},
 	})
+	fmt.Println("changed:", changed)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "macwho-sync:", err)
 		os.Exit(1)
 	}
-	fmt.Println("changed:", changed)
 }

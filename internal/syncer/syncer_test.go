@@ -186,6 +186,27 @@ func TestBadCompaniesOnlyWarn(t *testing.T) {
 	}
 }
 
+// When IEEE does not answer, the old addresses stay and the rest still updates.
+func TestAddressesFailButTheRestUpdates(t *testing.T) {
+	f, b := &fake{rows: 100}, &fake{body: twoCompanies}
+	c, _, saved := withCompanies(t, f, b)
+	run(t, c, true)
+	before := version(t, c)
+	f.status = http.StatusNotFound
+	b.body = strings.Replace(twoCompanies, "Apple, Inc.", "Apple", 1)
+	changed, err := Run(context.Background(), c)
+	if !changed || err == nil {
+		t.Fatalf("changed %v, %v", changed, err)
+	}
+	v := version(t, c)
+	if v.SHA256 != before.SHA256 || v.Count != 100 || v.Bluetooth.SHA256 == before.Bluetooth.SHA256 || len(saved()) != 2 {
+		t.Fatalf("%+v", v)
+	}
+	if changed, err = Run(context.Background(), c); changed || err == nil {
+		t.Fatalf("again: changed %v, %v", changed, err)
+	}
+}
+
 func TestDamagedCompaniesAreReplaced(t *testing.T) {
 	c, _, saved := withCompanies(t, &fake{rows: 100}, &fake{body: twoCompanies})
 	run(t, c, true)

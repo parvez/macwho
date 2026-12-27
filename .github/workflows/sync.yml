@@ -48,6 +48,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      lists: ${{ steps.lists.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,7 +68,11 @@ jobs:
             2) mkdir data ;; # first run: no data branch yet
             *) exit "$status" ;;
           esac
-      - run: go run ./cmd/macwho-sync -dir data
+      # If a server does not answer, publish the page and the apt repository with
+      # the last good lists. The result job then marks the run as failed.
+      - id: lists
+        continue-on-error: true
+        run: go run ./cmd/macwho-sync -dir data
       - name: Save changes to the data branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -110,10 +116,23 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+  result:
+    needs: [sync, deploy]
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Did all lists download?
+        env:
+          LISTS: ${{ needs.sync.outputs.lists }}
+        run: |
+          if [ "$LISTS" != success ]; then
+            echo "::error::A list did not download, so the last good one was published. See the sync job."
+            exit 1
+          fi
   # One failed run is no problem, because the next one tries again. Open an issue
   # when many in a row failed, and close it when a sync works.
   alert:
-    needs: [check, sync, deploy]
+    needs: [check, sync, deploy, result]
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     continue-on-error: true # a problem here must not make a good sync count as failed
