@@ -1,11 +1,33 @@
 The rules in messages.tsv were written for macwho. Many come from reading these
-two projects, with thanks. Each rule links to its source.
+projects, with thanks. Each rule links to its source.
 
 
 AirGuard, https://github.com/seemoo-lab/AirGuard
 Used for: Apple Find My, Samsung, Tile, Chipolo, Pebblebee and Google Find Hub.
 Changed: its checks were rewritten as values and masks, in new words.
 Apache License 2.0, below.
+
+HomeKitADK, https://github.com/apple/HomeKitADK
+Used for: the kinds of HomeKit accessories. Changed: rewritten as values and
+masks. Copyright (c) 2015-2019 The HomeKit ADK Contributors.
+Apache License 2.0, the same text as for AirGuard below.
+
+pyftms, https://github.com/dudanov/python-pyftms
+Used for: the kinds of fitness machines. Changed: rewritten as values and masks.
+Copyright 2024-2025, Sergey Dudanov.
+Apache License 2.0, the same text as for AirGuard below.
+
+Matter SDK, https://github.com/project-chip/connectedhomeip
+Used for: the Matter setup message. Changed: rewritten as a value and mask.
+Copyright Project CHIP Authors.
+Apache License 2.0, the same text as for AirGuard below.
+
+device-library, https://github.com/blesploit/device-library
+Used for: Samsung TVs and home devices.
+MIT License, below.
+
+mars-devices, https://github.com/marsian83/mars-devices
+Used for: AirPods and Beats models. CC0 1.0 (public domain).
 
 advlib-ble-manufacturers, https://github.com/reelyactive/advlib-ble-manufacturers
 Used for: the kinds of Apple messages.
@@ -222,6 +244,31 @@ MIT License, below.
 MIT License
 
 Copyright (c) 2021-2026 reelyActive
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+============================ device-library ============================
+
+MIT License
+
+Copyright (c) 2026 Slawomir Jasek
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
