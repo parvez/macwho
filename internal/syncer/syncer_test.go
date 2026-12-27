@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -190,5 +192,54 @@ func TestDamagedCompaniesAreReplaced(t *testing.T) {
 	run(t, c, true)
 	if len(saved()) != 2 {
 		t.Fatal(saved())
+	}
+}
+
+// flaky fails a number of times before it hands over to next.
+type flaky struct {
+	fails, status, calls int
+	next                 http.Handler
+}
+
+func (f *flaky) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.calls++
+	if f.calls > f.fails {
+		f.next.ServeHTTP(w, r)
+		return
+	}
+	if f.status == 0 {
+		panic(http.ErrAbortHandler) // drops the connection
+	}
+	w.WriteHeader(f.status)
+}
+
+func TestRetry(t *testing.T) {
+	old := waits
+	waits = []time.Duration{0, 0}
+	t.Cleanup(func() { waits = old })
+	for _, c := range []struct {
+		name                 string
+		fails, status, calls int
+		ok                   bool
+	}{
+		{"dropped twice", 2, 0, 3, true},
+		{"busy once", 1, 503, 2, true},
+		{"too many requests", 1, 429, 2, true},
+		{"down", 9, 503, 3, false},
+		{"unreachable", 9, 0, 3, false},
+		{"not found", 9, 404, 1, false},
+	} {
+		f := &flaky{fails: c.fails, status: c.status, next: &fake{rows: 100}}
+		cfg, data := setup(t, &fake{rows: 100})
+		s := httptest.NewServer(f)
+		s.Config.ErrorLog = log.New(io.Discard, "", 0)
+		t.Cleanup(s.Close)
+		cfg.Sources[0].URL = s.URL
+		// Without this the client itself repeats some dropped requests.
+		cfg.Client = &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
+		_, err := Run(context.Background(), cfg)
+		if (err == nil) != c.ok || f.calls != c.calls || (data() != nil) != c.ok {
+			t.Errorf("%s: %d calls, %v", c.name, f.calls, err)
+		}
 	}
 }
