@@ -123,9 +123,17 @@ func TestCompany(t *testing.T) {
 	raw, _ := os.ReadFile(filepath.Join(dir, "version.json"))
 	json.Unmarshal(raw, &v)
 	v.Bluetooth = &db.List{Count: 1, SHA256: hex.EncodeToString(sum[:])}
+	services, _ := db.Encode([]db.Entry{
+		{Prefix: "FD5A", Registry: db.Member, Name: "Samsung"},
+		{Prefix: "180D", Registry: db.Service, Name: "Heart Rate"},
+		{Prefix: "FFF6", Registry: db.SDO, Name: "Matter"},
+	})
+	sum = sha256.Sum256(services)
+	v.Services = &db.List{Count: 3, SHA256: hex.EncodeToString(sum[:])}
 	raw, _ = json.Marshal(v)
 	os.WriteFile(filepath.Join(dir, "version.json"), raw, 0o644)
 	os.WriteFile(filepath.Join(dir, "bluetooth-companies.tsv.gz"), data, 0o644)
+	os.WriteFile(filepath.Join(dir, "bluetooth-services.tsv.gz"), services, 0o644)
 	for _, c := range []struct {
 		args string
 		code int
@@ -137,6 +145,12 @@ func TestCompany(t *testing.T) {
 		{"0x4C 08EA40", 0, "0x4C\tApple, Inc.\n08EA40\tPlain Co\n"},
 		{"0x4C --json", 0, `{"input":"0x4C","prefix":"0x004C","registry":"Bluetooth","vendor":"Apple, Inc.","vendors":["Apple, Inc."],"randomized":false,"group":false,"shared":[]}` + "\n"},
 		{"0x12345", 2, ""},
+		{"service:fd5a", 0, "Samsung\n"},
+		{"service:180D", 0, "standard service: Heart Rate\n"},
+		{"0000fff6-0000-1000-8000-00805f9b34fb", 0, "standard service: Matter\n"},
+		{"service:0001", 1, "unknown\n"},
+		{"service:FD5A 0x4C 08EA40", 0, "service:FD5A\tSamsung\n0x4C\tApple, Inc.\n08EA40\tPlain Co\n"},
+		{"service:180D --json", 0, `{"input":"service:180D","prefix":"0x180D","registry":"Bluetooth service","vendor":"","vendors":[],"service":"Heart Rate","randomized":false,"group":false,"shared":[]}` + "\n"},
 	} {
 		var out, errs bytes.Buffer
 		code := run(append(strings.Fields(c.args), "--offline"), nil, &out, &errs)

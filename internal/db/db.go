@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/csv"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -24,9 +23,19 @@ var Lengths = map[string]int{"MA-L": 6, "MA-M": 7, "MA-S": 9, "IAB": 9}
 // parent owns the large blocks that IEEE splits into smaller ones.
 const parent = "IEEE Registration Authority"
 
-// Bluetooth is the registry name of the Bluetooth company IDs. They are 4 hex
-// digits, have their own file and have nothing to do with addresses.
-const Bluetooth = "Bluetooth"
+// The registry names of the Bluetooth lists. Their numbers are 4 hex digits, are
+// in files of their own and have nothing to do with addresses.
+const (
+	Bluetooth = "Bluetooth"         // company IDs
+	Member    = "Bluetooth member"  // services that belong to one company
+	Service   = "Bluetooth service" // standard services, named by what they do
+	SDO       = "Bluetooth SDO"     // services of standards organizations
+
+	// These help to read what a device broadcasts. macwho only publishes them.
+	Appearance = "Bluetooth appearance" // kinds of device
+	ADType     = "Bluetooth AD type"    // parts of a packet
+	URIScheme  = "Bluetooth URI scheme" // how a broadcast link starts
+)
 
 type Entry struct{ Prefix, Registry, Name string }
 
@@ -37,17 +46,18 @@ type Version struct {
 	Count   int               `json:"count"`
 	SHA256  string            `json:"sha256"`
 	Sources map[string]Source `json:"sources,omitempty"`
-	// Bluetooth is missing when there is no company list. Older copies of
-	// macwho ignore it, so it does not need a new Format.
+	// The Bluetooth lists of companies, services and other names, if any. Older
+	// copies of macwho ignore what they don't know, so this needs no new Format.
 	Bluetooth *List `json:"bluetooth,omitempty"`
+	Services  *List `json:"bluetooth_services,omitempty"`
+	Names     *List `json:"bluetooth_names,omitempty"`
 }
 
-// List describes the Bluetooth company file.
+// List describes one of the Bluetooth files.
 type List struct {
 	Updated string `json:"updated"`
 	Count   int    `json:"count"`
 	SHA256  string `json:"sha256"`
-	Source  Source `json:"source"`
 }
 
 // Source remembers what a server said about a list, to ask for changes only.
@@ -96,76 +106,70 @@ func ParseCSV(r io.Reader, registry string) ([]Entry, error) {
 	return out, nil
 }
 
-// ParseCompanies reads the Bluetooth company IDs, a JSON list of codes and
-// names. Any bad item rejects the whole list.
-func ParseCompanies(r io.Reader, registry string) ([]Entry, error) {
-	raw, err := io.ReadAll(r)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", registry, err)
-	}
-	var items []struct {
-		Code *int   `json:"code"`
-		Name string `json:"name"`
-	}
-	if err := json.Unmarshal(raw, &items); err != nil {
-		return nil, fmt.Errorf("%s: %w", registry, err)
-	}
-	seen := map[int]bool{}
-	var out []Entry
-	for i, it := range items {
-		name := strings.Join(strings.Fields(it.Name), " ")
-		if it.Code == nil || *it.Code < 0 || *it.Code > 0xFFFF || name == "" || seen[*it.Code] {
-			return nil, fmt.Errorf("%s: bad item %d (%q)", registry, i, it.Name)
-		}
-		seen[*it.Code] = true
-		out = append(out, Entry{fmt.Sprintf("%04X", *it.Code), registry, name})
-	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("%s: list is empty", registry)
-	}
-	return out, nil
-}
-
-// ParseCompaniesYAML reads the same list as the Bluetooth SIG publishes it. The
-// file has one fixed layout, so this is not a general YAML reader. Any line that
-// does not fit rejects the whole list.
-func ParseCompaniesYAML(r io.Reader, registry string) ([]Entry, error) {
+// ParseYAML reads a list of the Bluetooth SIG. They all have the same layout:
+//
+//	uuids:
+//	 - uuid: 0x1800
+//	   name: GAP
+//	   id: org.bluetooth.service.gap
+//
+// So this is not a general YAML reader. Any line that does not fit rejects the
+// whole list. Appearances have a second level: the number of a kind of device is
+// its category times 64 plus its value in that category.
+func ParseYAML(r io.Reader, registry string) ([]Entry, error) {
 	var out []Entry
 	seen := map[string]bool{}
 	var started bool
 	var code string
+	var category uint64
+	number := func(value string) bool {
+		var ok bool
+		code, ok = strings.CutPrefix(strings.ToUpper(value), "0X")
+		if !ok || code == "" || len(code) > 4 || !isHex(code) {
+			return false
+		}
+		code = strings.Repeat("0", 4-len(code)) + code
+		return true
+	}
 	sc := bufio.NewScanner(r)
 	for n := 1; sc.Scan(); n++ {
 		line := strings.TrimSpace(sc.Text())
-		bad := fmt.Errorf("%s: bad line %d (%q)", registry, n, line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		if !started {
-			if line != "company_identifiers:" {
-				return nil, bad
+		ok := false
+		field, value, _ := strings.Cut(line, ": ")
+		switch {
+		case !started:
+			ok = slices.Contains([]string{"uuids:", "company_identifiers:", "appearance_values:", "ad_types:", "uri_schemes:"}, line)
+			started = ok
+		case (field == "- uuid" || field == "- value" || field == "- category") && code == "":
+			ok = number(value)
+			if registry == Appearance && ok {
+				n, _ := strconv.ParseUint(code, 16, 16)
+				if field == "- category" {
+					category, ok = n<<6, n < 1<<10
+					n = 0
+				}
+				ok = ok && n < 64
+				code = fmt.Sprintf("%04X", category|n)
 			}
-			started = true
-			continue
-		}
-		if value, ok := strings.CutPrefix(line, "- value: 0x"); ok && code == "" {
-			code = strings.ToUpper(value)
-			if len(code) != 4 || !isHex(code) || seen[code] {
-				return nil, bad
-			}
+			// The parts of a packet really have a number with two meanings.
+			ok = ok && (!seen[code] || registry == ADType)
 			seen[code] = true
-			continue
+		case field == "name" && code != "":
+			var name string
+			name, ok = scalar(value)
+			name = strings.Join(strings.Fields(name), " ")
+			ok = ok && name != ""
+			out = append(out, Entry{code, registry, name})
+			code = ""
+		case (field == "id" || field == "reference" || line == "subcategory:") && code == "" && len(out) > 0:
+			ok = true
 		}
-		value, ok := strings.CutPrefix(line, "name: ")
-		if !ok || code == "" {
-			return nil, bad
+		if !ok {
+			return nil, fmt.Errorf("%s: bad line %d (%q)", registry, n, line)
 		}
-		name, ok := unquote(value)
-		if name = strings.Join(strings.Fields(name), " "); !ok || name == "" {
-			return nil, bad
-		}
-		out = append(out, Entry{code, registry, name})
-		code = ""
 	}
 	if err := sc.Err(); err != nil {
 		return nil, fmt.Errorf("%s: %w", registry, err)
@@ -176,18 +180,21 @@ func ParseCompaniesYAML(r io.Reader, registry string) ([]Entry, error) {
 	return out, nil
 }
 
-// unquote reads a YAML string in single quotes, where a quote is doubled, or in
-// double quotes, where escapes are close enough to Go's.
-func unquote(s string) (string, bool) {
-	if len(s) >= 2 && s[0] == '\'' && s[len(s)-1] == '\'' {
+// scalar reads a YAML string: plain, in single quotes where a quote is doubled,
+// or in double quotes where escapes are close enough to Go's.
+func scalar(s string) (string, bool) {
+	switch {
+	case strings.HasPrefix(s, "'"):
+		if len(s) < 2 || !strings.HasSuffix(s, "'") {
+			return "", false
+		}
 		in := strings.ReplaceAll(s[1:len(s)-1], "''", "\x00")
 		return strings.ReplaceAll(in, "\x00", "'"), !strings.Contains(in, "'")
-	}
-	if strings.HasPrefix(s, `"`) {
+	case strings.HasPrefix(s, `"`):
 		out, err := strconv.Unquote(s)
 		return out, err == nil
 	}
-	return "", false
+	return s, true
 }
 
 func compare(a, b Entry) int {

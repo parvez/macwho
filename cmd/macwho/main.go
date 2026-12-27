@@ -19,7 +19,7 @@ import (
 
 var version = "dev"
 
-const usage = `usage: macwho [options] <mac, prefix or 0x company ID>...
+const usage = `usage: macwho [options] <mac, prefix, 0x company ID or service:ID>...
        <command> | macwho [options]
        macwho update
        macwho version
@@ -30,14 +30,14 @@ options:
   --quiet     hide the notice about that check (or set MACWHO_QUIET=1)
   --offline   never use the network
 
-A Bluetooth company ID starts with 0x, for example: macwho 0x004C
+For Bluetooth: macwho 0x004C looks up a company ID, and macwho service:FD5A
+a service.
 
 With no address, macwho looks up every one in the text piped to it, for
 example: arp -a | macwho
 
 Once a day macwho checks online for a newer list.
-Bluetooth company names also come straight from the Bluetooth SIG.
-MACWHO_CACHE sets where the lists are saved, MACWHO_URL where they come from.
+MACWHO_CACHE sets where the list is saved, MACWHO_URL where it comes from.
 `
 
 type shared struct {
@@ -51,6 +51,7 @@ type answer struct {
 	Registry   string   `json:"registry"`
 	Vendor     string   `json:"vendor"`
 	Vendors    []string `json:"vendors"`
+	Service    string   `json:"service,omitempty"`
 	Randomized bool     `json:"randomized"`
 	Group      bool     `json:"group"`
 	Shared     []shared `json:"shared"`
@@ -60,6 +61,8 @@ func (a answer) text() string {
 	switch {
 	case len(a.Vendors) > 0:
 		return strings.Join(a.Vendors, " / ")
+	case a.Service != "":
+		return "standard service: " + a.Service
 	case a.Group:
 		// Bluetooth uses this bit differently, and the address alone does not
 		// say which kind it is.
@@ -92,13 +95,8 @@ func options() (cache.Options, error) {
 		}
 		dir = filepath.Join(base, "macwho")
 	}
-	sig := env("MACWHO_SIG_URL", cache.SIGURL)
-	if sig == "off" {
-		sig = ""
-	}
 	return cache.Options{
-		SIGURL: sig,
-		Dir:    dir, BaseURL: env("MACWHO_URL", "https://parvez.github.io/macwho/"),
+		Dir: dir, BaseURL: env("MACWHO_URL", "https://parvez.github.io/macwho/"),
 		Now: time.Now(), Client: &http.Client{Timeout: 20 * time.Second},
 	}, nil
 }
@@ -152,18 +150,23 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 
-	// One for each input: an address, or the 4 digits of a company ID.
+	// One for each input: an address, or the 4 digits of a company or service.
 	type query struct {
-		addr    mac.Addr
-		company string
+		addr             mac.Addr
+		company, service string
 	}
 	var queries []query
-	var companies bool
+	var companies, services bool
 	if !update {
 		for _, in := range inputs {
 			if id, ok := mac.ParseCompany(in); ok {
 				queries = append(queries, query{company: id})
 				companies = true
+				continue
+			}
+			if id, ok := mac.ParseService(in); ok {
+				queries = append(queries, query{service: id})
+				services = true
 				continue
 			}
 			a, err := mac.Parse(in)
@@ -180,7 +183,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "macwho:", err)
 		return 3
 	}
-	o.Offline, o.Force, o.NoCheck, o.Companies = offline, update, noCheck, companies
+	o.Offline, o.Force, o.NoCheck = offline, update, noCheck
+	o.Companies, o.Services = companies, services
 	// "update" asks for the check, so it needs no notice. Errors go to stderr
 	// too, which keeps results clean for programs.
 	if !quiet && !update {
@@ -196,9 +200,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if d.Stale != nil {
 		fmt.Fprintln(stderr, "macwho: could not update the saved list:", d.Stale)
 	}
-	if d.SIGProblem != nil {
-		fmt.Fprintln(stderr, "macwho: could not update the Bluetooth SIG's company list:", d.SIGProblem)
-	}
 	if update {
 		if d.Stale != nil {
 			return 3
@@ -207,16 +208,16 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if b := d.Version.Bluetooth; b != nil {
 			fmt.Fprintf(stdout, "%d Bluetooth companies, updated %s\n", b.Count, b.Updated)
 		}
-		if d.SIGCount > 0 {
-			fmt.Fprintf(stdout, "%d Bluetooth companies from the Bluetooth SIG\n", d.SIGCount)
+		if b := d.Version.Services; b != nil {
+			fmt.Fprintf(stdout, "%d Bluetooth services, updated %s\n", b.Count, b.Updated)
 		}
 		return 0
 	}
-	if companies && d.Companies == nil {
+	if companies && d.Companies == nil || services && d.Services == nil {
 		if offline {
-			fmt.Fprintln(stderr, "macwho: no saved Bluetooth company list; run once without --offline")
+			fmt.Fprintln(stderr, "macwho: no saved Bluetooth list; run once without --offline")
 		} else {
-			fmt.Fprintln(stderr, "macwho: no Bluetooth company list available")
+			fmt.Fprintln(stderr, "macwho: no Bluetooth list available")
 		}
 		return 3
 	}
@@ -224,16 +225,27 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	code := 0
 	for i, q := range queries {
 		var r db.Result
-		if q.company == "" {
+		var service string
+		if q.company == "" && q.service == "" {
 			r = d.Index.Lookup(q.addr.Hex)
-		} else if name := d.Companies[q.company]; name != "" {
-			r = db.Result{Prefix: "0x" + q.company, Registry: db.Bluetooth, Vendors: []string{name}}
+		} else {
+			e := d.Companies[q.company]
+			if q.service != "" {
+				e = d.Services[q.service]
+			}
+			switch e.Registry {
+			case "": // not listed
+			case db.Service, db.SDO: // named by what it does, not by who made it
+				r, service = db.Result{Prefix: "0x" + e.Prefix, Registry: e.Registry}, e.Name
+			default:
+				r = db.Result{Prefix: "0x" + e.Prefix, Registry: e.Registry, Vendors: []string{e.Name}}
+			}
 		}
-		out := answer{Input: inputs[i], Prefix: r.Prefix, Registry: r.Registry, Vendors: []string{}, Shared: []shared{}}
+		out := answer{Input: inputs[i], Prefix: r.Prefix, Registry: r.Registry, Service: service, Vendors: []string{}, Shared: []shared{}}
 		if len(r.Vendors) > 0 {
 			out.Vendor, out.Vendors = r.Vendors[0], r.Vendors
-		} else {
-			if q.company == "" {
+		} else if service == "" {
+			if q.company == "" && q.service == "" {
 				// Only when unlisted: a few old registrations use these bits.
 				out.Group, out.Randomized = q.addr.Group(), q.addr.Randomized()
 			}

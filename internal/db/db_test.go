@@ -89,53 +89,60 @@ func TestLookup(t *testing.T) {
 	}
 }
 
-func TestParseCompanies(t *testing.T) {
-	got, err := ParseCompanies(strings.NewReader(`[{"code":0,"name":"First"},{"code":76,"name":"Apple,  Inc. "}]`), Bluetooth)
-	want := []Entry{{"0000", Bluetooth, "First"}, {"004C", Bluetooth, "Apple, Inc."}}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("got %q, %v", got, err)
-	}
-	for name, in := range map[string]string{
-		"error page": "<html>",
-		"cut off":    `[{"code":1,"name":"A"},`,
-		"empty":      "[]",
-		"no code":    `[{"name":"A"}]`,
-		"no name":    `[{"code":1,"name":" "}]`,
-		"too big":    `[{"code":65536,"name":"A"}]`,
-		"negative":   `[{"code":-1,"name":"A"}]`,
-		"twice":      `[{"code":1,"name":"A"},{"code":1,"name":"B"}]`,
+func TestParseYAML(t *testing.T) {
+	for name, c := range map[string]struct {
+		in   string
+		want []Entry
+	}{
+		"companies": {"company_identifiers:\n\n  - value: 0x1160\n    name: 'Example  Limited'\n\n  - value: 0x004c\n    name: \"Xi'an Co., Ltd.\"\n\n  - value: 0x0001\n    name: 'It''s # one: two'\n",
+			[]Entry{{"1160", "R", "Example Limited"}, {"004C", "R", "Xi'an Co., Ltd."}, {"0001", "R", "It's # one: two"}}},
+		"services": {"# note\n\nuuids:\n - uuid: 0x1800\n   name: GAP\n   id: org.bluetooth.service.gap\n - uuid: 0xFEFF\n   name: \"The \\\"A\\\" Co.\"\n - uuid: 0xFEFE\n   name: Draeger: Medical\n",
+			[]Entry{{"1800", "R", "GAP"}, {"FEFF", "R", `The "A" Co.`}, {"FEFE", "R", "Draeger: Medical"}}},
+		"appearances": {"appearance_values:\n - category: 0x001\n   name: Phone\n - category: 0x003\n   name: Watch\n   subcategory:\n    - value: 0x01\n      name: Sports Watch\n    - value: 0x3F\n      name: Last\n",
+			[]Entry{{"0040", Appearance, "Phone"}, {"00C0", Appearance, "Watch"}, {"00C1", Appearance, "Sports Watch"}, {"00FF", Appearance, "Last"}}},
+		"packet parts": {"ad_types:\n - value: 0x10\n   name: Device ID\n   reference: A, B: C\n - value: 0x10\n   name: Security\n   reference: D\n",
+			[]Entry{{"0010", ADType, "Device ID"}, {"0010", ADType, "Security"}}},
+		"links": {"uri_schemes:\n - value: 0x0016\n   name: \"http:\"\n",
+			[]Entry{{"0016", URIScheme, "http:"}}},
 	} {
-		if _, err := ParseCompanies(strings.NewReader(in), Bluetooth); err == nil {
-			t.Errorf("%s: want error", name)
+		registry := c.want[0].Registry
+		got, err := ParseYAML(strings.NewReader(c.in), registry)
+		if err != nil || !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: got %q, %v", name, got, err)
+		}
+	}
+	const head = "uuids:\n"
+	for name, in := range map[string]string{
+		"empty":         "",
+		"error page":    "<html>",
+		"no items":      head,
+		"cut off":       head + " - uuid: 0x0001\n",
+		"cut off name":  head + " - uuid: 0x0001\n   name: 'Exam",
+		"no number":     head + "   name: A\n",
+		"two numbers":   head + " - uuid: 0x0001\n - uuid: 0x0002\n",
+		"bad number":    head + " - uuid: 0x00G1\n   name: A\n",
+		"long number":   head + " - uuid: 0x00001\n   name: A\n",
+		"no 0x":         head + " - uuid: 0001\n   name: A\n",
+		"empty name":    head + " - uuid: 0x0001\n   name: ' '\n",
+		"stray quote":   head + " - uuid: 0x0001\n   name: 'A'B'\n",
+		"twice":         head + " - uuid: 0x0001\n   name: A\n - uuid: 0x0001\n   name: B\n",
+		"unknown field": head + " - uuid: 0x0001\n   label: A\n",
+	} {
+		if got, err := ParseYAML(strings.NewReader(in), "R"); err == nil {
+			t.Errorf("%s: want error, got %q", name, got)
 		}
 	}
 }
 
-func TestParseCompaniesYAML(t *testing.T) {
-	in := "# note\ncompany_identifiers:\n\n  - value: 0x1160\n    name: 'Example  Limited'\n\n  - value: 0x004c\n    name: \"Xi'an Co., Ltd.\"\n\n  - value: 0x0001\n    name: 'It''s # one: two'\n"
-	got, err := ParseCompaniesYAML(strings.NewReader(in), "SIG")
-	want := []Entry{{"1160", "SIG", "Example Limited"}, {"004C", "SIG", "Xi'an Co., Ltd."}, {"0001", "SIG", "It's # one: two"}}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Fatalf("got %q, %v", got, err)
-	}
-	const head = "company_identifiers:\n"
+func TestParseAppearancesRejects(t *testing.T) {
+	const head = "appearance_values:\n - category: 0x003\n   name: Watch\n   subcategory:\n"
 	for name, in := range map[string]string{
-		"empty":         "",
-		"error page":    "<html>",
-		"no companies":  head,
-		"cut off":       head + "  - value: 0x0001\n",
-		"cut off name":  head + "  - value: 0x0001\n    name: 'Exam",
-		"no value":      head + "    name: 'A'\n",
-		"two values":    head + "  - value: 0x0001\n  - value: 0x0002\n",
-		"bad value":     head + "  - value: 0x00G1\n    name: 'A'\n",
-		"long value":    head + "  - value: 0x00001\n    name: 'A'\n",
-		"empty name":    head + "  - value: 0x0001\n    name: ' '\n",
-		"no quotes":     head + "  - value: 0x0001\n    name: A\n",
-		"stray quote":   head + "  - value: 0x0001\n    name: 'A'B'\n",
-		"twice":         head + "  - value: 0x0001\n    name: 'A'\n  - value: 0x0001\n    name: 'B'\n",
-		"unknown field": head + "  - value: 0x0001\n    label: 'A'\n",
+		"value too big":    head + "    - value: 0x40\n      name: A\n",
+		"category too big": "appearance_values:\n - category: 0x400\n   name: A\n",
+		"twice":            head + "    - value: 0x01\n      name: A\n    - value: 0x01\n      name: B\n",
+		"cut off":          head + "    - value: 0x01\n",
 	} {
-		if got, err := ParseCompaniesYAML(strings.NewReader(in), "SIG"); err == nil {
+		if got, err := ParseYAML(strings.NewReader(in), Appearance); err == nil {
 			t.Errorf("%s: want error, got %q", name, got)
 		}
 	}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parse, parseCompany, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
+import { parse, parseCompany, parseService, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
 
 const ix = buildIndex([
   '001122\tMA-L\tOther',
@@ -55,4 +55,12 @@ test('Bluetooth company IDs', () => {
   const bt = buildIndex('0006\tBluetooth\tMicrosoft\n004C\tBluetooth\tApple, Inc.\n');
   assert.equal(bt.by.get('004C')[0].name, 'Apple, Inc.');
   assert.deepEqual(search(bt, 'apple').map((e) => e.prefix), ['004C']);
+});
+
+test('Bluetooth services', () => {
+  for (const s of ['service:FD5A', ' Service: 0xfd5a ', '0000fd5a-0000-1000-8000-00805f9b34fb', 'service:0000FD5A-0000-1000-8000-00805F9B34FB'])
+    assert.equal(parseService(s), 'FD5A', s);
+  assert.equal(parseService('service:f'), '000F');
+  for (const s of ['', 'service:', 'FD5A', '0xFD5A', 'service:FD5A0', 'service:xyz', '6e400001-b5a3-f393-e0a9-e50e24dcca9e', 'service'])
+    assert.equal(parseService(s), null, s);
 });

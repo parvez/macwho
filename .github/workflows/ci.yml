@@ -52,12 +52,7 @@ jobs:
           cache: false
       - run: go run ./cmd/macwho-sync -dir "$RUNNER_TEMP/data"
       - run: cat "$RUNNER_TEMP/data/version.json"
-      # A problem with this list is only a warning in a sync, so check it here.
+      # A problem with these is only a warning in a sync, so check them here.
       - run: test -s "$RUNNER_TEMP/data/bluetooth-companies.tsv.gz"
-      - name: Get the company list from the Bluetooth SIG
-        env:
-          MACWHO_CACHE: ${{ runner.temp }}/cache
-        run: |
-          go run ./cmd/macwho update
-          test -s "$MACWHO_CACHE/sig-companies.yaml"
-          test "$(go run ./cmd/macwho 0x004C)" = "Apple, Inc."
+      - run: test -s "$RUNNER_TEMP/data/bluetooth-services.tsv.gz"
+      - run: test -s "$RUNNER_TEMP/data/bluetooth-names.tsv.gz"

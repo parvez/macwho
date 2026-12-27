@@ -76,8 +76,26 @@ func TestParseCompany(t *testing.T) {
 
 // Linux prints flags such as 0x2 next to addresses. They are not company IDs.
 func TestFindCompany(t *testing.T) {
-	got := Find("0x004C\n192.168.1.1 0x1 0x2 08:ea:40:01:02:03 * eth0\n")
-	if len(got) != 2 || got[0] != "0x004C" || got[1] != "08:ea:40:01:02:03" {
+	got := Find("0x004C\nservice:FD5A\n192.168.1.1 0x1 0x2 08:ea:40:01:02:03 * eth0\n")
+	if len(got) != 3 || got[0] != "0x004C" || got[1] != "service:FD5A" || got[2] != "08:ea:40:01:02:03" {
 		t.Fatalf("%q", got)
+	}
+}
+
+func TestParseService(t *testing.T) {
+	for in, want := range map[string]string{
+		"service:FD5A": "FD5A", " Service: 0xfd5a ": "FD5A", "service:f": "000F",
+		"0000fd5a-0000-1000-8000-00805f9b34fb":         "FD5A",
+		"service:0000180D-0000-1000-8000-00805F9B34FB": "180D",
+	} {
+		if got, ok := ParseService(in); !ok || got != want {
+			t.Errorf("%q = %q, %v", in, got, ok)
+		}
+	}
+	for _, in := range []string{"", "service:", "FD5A", "0xFD5A", "service:FD5A0", "service:xyz", "service:0x",
+		"6e400001-b5a3-f393-e0a9-e50e24dcca9e", "0001fd5a-0000-1000-8000-00805f9b34fb", "fd5a-0000-1000-8000-00805f9b34fb"} {
+		if got, ok := ParseService(in); ok {
+			t.Errorf("%q = %q, want no match", in, got)
+		}
 	}
 }

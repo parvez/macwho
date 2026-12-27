@@ -25,13 +25,20 @@ export function parseCompany(input) {
   return m && m[1].padStart(4, '0');
 }
 
+// A service is service: and up to 4 hex digits, or the long form of that number.
+export function parseService(input) {
+  const m = /^(?:SERVICE:\s*(?:0X)?([0-9A-F]{1,4})|(?:SERVICE:\s*)?0000([0-9A-F]{4})-0000-1000-8000-00805F9B34FB)$/
+    .exec(input.trim().toUpperCase());
+  return m && (m[1] ?? m[2]).padStart(4, '0');
+}
+
 export function flags(hex) {
   const first = parseInt(hex.slice(0, 2), 16);
   return { randomized: (first & 2) !== 0, group: (first & 1) !== 0 };
 }
 
-// buildIndex reads the lines of vendors.tsv or bluetooth-companies.tsv, which are
-// sorted by prefix or company ID.
+// buildIndex reads the lines of vendors.tsv or one of the Bluetooth lists, which are
+// sorted by prefix or number.
 export function buildIndex(tsv) {
   const list = [];
   const by = new Map();

@@ -24,6 +24,7 @@ const (
 	maxSize    = 100 << 20
 	dataF      = "vendors.tsv.gz"
 	companiesF = "bluetooth-companies.tsv.gz"
+	servicesF  = "bluetooth-services.tsv.gz"
 	verF       = "version.json"
 	checkF     = "checked"
 )
@@ -35,11 +36,9 @@ type Options struct {
 	Client         *http.Client
 	// NoCheck uses the saved list without looking for a newer one.
 	NoCheck bool
-	// Companies says that the Bluetooth list is needed, so go online if it was
-	// never saved, as after updating from a macwho that did not have it.
-	Companies bool
-	// SIGURL is where to get the Bluetooth SIG's own list, or empty not to.
-	SIGURL string
+	// These say that a Bluetooth list is needed, so go online if it was never
+	// saved, as after updating from a macwho that did not have it.
+	Companies, Services bool
 	// OnCheck, if set, runs just before going online.
 	OnCheck func()
 }
@@ -47,15 +46,11 @@ type Options struct {
 // Data is the loaded lists. Stale says why they could not be refreshed or saved.
 type Data struct {
 	Index *db.Index
-	// Companies has the names by Bluetooth company ID (4 uppercase hex digits).
-	// It is nil when that list is missing.
-	Companies map[string]string
-	// SIGCount is how many of them the Bluetooth SIG's own list has, and
-	// SIGProblem why that list could not be refreshed or saved.
-	SIGCount   int
-	SIGProblem error
-	Version    db.Version
-	Stale      error
+	// The Bluetooth companies and services by number (4 uppercase hex digits).
+	// Each is nil when that list is missing.
+	Companies, Services map[string]db.Entry
+	Version             db.Version
+	Stale               error
 }
 
 func parseVersion(raw []byte) (db.Version, error) {
@@ -76,16 +71,31 @@ func decode(data []byte, want string) ([]db.Entry, error) {
 	return db.Decode(bytes.NewReader(data))
 }
 
-func names(data []byte, want string) (map[string]string, error) {
+func byNumber(data []byte, want string) (map[string]db.Entry, error) {
 	entries, err := decode(data, want)
 	if err != nil {
 		return nil, fmt.Errorf("Bluetooth list: %w", err)
 	}
-	m := make(map[string]string, len(entries))
+	m := make(map[string]db.Entry, len(entries))
 	for _, e := range entries {
-		m[e.Prefix] = e.Name
+		m[e.Prefix] = e
 	}
 	return m, nil
+}
+
+// part is one of the Bluetooth lists: its file, its place in version.json and
+// its entries.
+type part struct {
+	file string
+	list **db.List
+	all  *map[string]db.Entry
+}
+
+func (d *Data) parts() []part {
+	return []part{
+		{companiesF, &d.Version.Bluetooth, &d.Companies},
+		{servicesF, &d.Version.Services, &d.Services},
+	}
 }
 
 func read(dir string) *Data {
@@ -103,12 +113,15 @@ func read(dir string) *Data {
 		return nil
 	}
 	d := &Data{Index: db.NewIndex(entries), Version: ver}
-	if ver.Bluetooth != nil {
-		if b, err := os.ReadFile(filepath.Join(dir, companiesF)); err == nil {
-			d.Companies, _ = names(b, ver.Bluetooth.SHA256)
+	for _, p := range d.parts() {
+		if *p.list == nil {
+			continue
 		}
-		if d.Companies == nil {
-			d.Version.Bluetooth = nil // missing or damaged: download it again
+		if b, err := os.ReadFile(filepath.Join(dir, p.file)); err == nil {
+			*p.all, _ = byNumber(b, (*p.list).SHA256)
+		}
+		if *p.all == nil {
+			*p.list = nil // missing or damaged: download it again
 		}
 	}
 	return d
@@ -133,10 +146,7 @@ func write(dir, name string, body []byte) error {
 }
 
 func get(ctx context.Context, o Options, name string) ([]byte, error) {
-	return getURL(ctx, o, strings.TrimRight(o.BaseURL, "/")+"/"+name)
-}
-
-func getURL(ctx context.Context, o Options, url string) ([]byte, error) {
+	url := strings.TrimRight(o.BaseURL, "/") + "/" + name
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -154,8 +164,8 @@ func getURL(ctx context.Context, o Options, url string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(res.Body, maxSize))
 }
 
-func recent(o Options, stamp string) bool {
-	b, err := os.ReadFile(filepath.Join(o.Dir, stamp))
+func recent(o Options) bool {
+	b, err := os.ReadFile(filepath.Join(o.Dir, checkF))
 	if err != nil {
 		return false
 	}
@@ -191,27 +201,36 @@ func refresh(ctx context.Context, o Options, old *Data) (*Data, error) {
 	}
 
 	var problem error
-	var saved *db.List
-	if old != nil {
-		d.Companies, saved = old.Companies, old.Version.Bluetooth
+	if old == nil {
+		old = &Data{}
 	}
-	if v.Bluetooth != nil && (saved == nil || v.Bluetooth.SHA256 != saved.SHA256) {
-		data, err := get(ctx, o, companiesF)
-		var m map[string]string
+	had := old.parts()
+	for i, p := range d.parts() {
+		if *p.list == nil {
+			continue
+		}
+		have := *had[i].list
+		if have != nil && have.SHA256 == (*p.list).SHA256 {
+			*p.all = *had[i].all
+			continue
+		}
+		data, err := get(ctx, o, p.file)
+		var m map[string]db.Entry
 		if err == nil {
-			m, err = names(data, v.Bluetooth.SHA256)
+			m, err = byNumber(data, (*p.list).SHA256)
 		}
 		if err == nil {
-			d.Companies, files[companiesF] = m, data
-		} else {
-			// Addresses still work. Describe the list we have, not the new one.
-			problem, d.Version.Bluetooth = err, saved
-			if ver, err = json.Marshal(d.Version); err != nil {
-				return nil, err
-			}
+			*p.all, files[p.file] = m, data
+			continue
 		}
-	} else if v.Bluetooth == nil {
-		d.Companies = nil
+		// Addresses still work. Describe the list we have, not the new one.
+		problem = errors.Join(problem, err)
+		*p.list, *p.all = have, *had[i].all
+	}
+	if problem != nil {
+		if ver, err = json.Marshal(d.Version); err != nil {
+			return nil, err
+		}
 	}
 
 	if len(files) > 0 {
@@ -226,31 +245,17 @@ func refresh(ctx context.Context, o Options, old *Data) (*Data, error) {
 
 // Load returns the lists, checking for newer ones at most once a day.
 func Load(ctx context.Context, o Options) (*Data, error) {
-	told := false
-	notice := func() {
-		if !told && o.OnCheck != nil {
-			o.OnCheck()
-		}
-		told = true
-	}
-	d, err := loadPublished(ctx, o, notice)
-	if err != nil {
-		return nil, err
-	}
-	addSIG(ctx, o, d, notice)
-	return d, nil
-}
-
-func loadPublished(ctx context.Context, o Options, notice func()) (*Data, error) {
 	old := read(o.Dir)
-	missing := o.Companies && old != nil && old.Companies == nil
-	if o.Offline || (!o.Force && old != nil && !missing && (o.NoCheck || recent(o, checkF))) {
+	missing := old != nil && (o.Companies && old.Companies == nil || o.Services && old.Services == nil)
+	if o.Offline || (!o.Force && old != nil && !missing && (o.NoCheck || recent(o))) {
 		if old == nil {
 			return nil, errors.New("no saved list; run once without --offline")
 		}
 		return old, nil
 	}
-	notice()
+	if o.OnCheck != nil {
+		o.OnCheck()
+	}
 	d, err := refresh(ctx, o, old)
 	// Best effort: without it the only cost is checking again next time.
 	_ = write(o.Dir, checkF, []byte(o.Now.UTC().Format(time.RFC3339)))

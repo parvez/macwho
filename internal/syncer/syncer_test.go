@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -111,7 +112,7 @@ func TestFirstRunBelowFloor(t *testing.T) {
 	}
 }
 
-const twoCompanies = `[{"code":76,"name":"Apple, Inc."},{"code":6,"name":"Microsoft"}]`
+const twoCompanies = "company_identifiers:\n  - value: 0x004C\n    name: 'Apple, Inc.'\n  - value: 0x0006\n    name: 'Microsoft'\n"
 
 // withCompanies adds a Bluetooth list to setup's IEEE one.
 func withCompanies(t *testing.T, f, b *fake) (Config, *int, func() []db.Entry) {
@@ -119,7 +120,7 @@ func withCompanies(t *testing.T, f, b *fake) (Config, *int, func() []db.Entry) {
 	s := httptest.NewServer(b)
 	t.Cleanup(s.Close)
 	warnings := 0
-	c.Companies = Source{Registry: db.Bluetooth, URL: s.URL, Min: 2}
+	c.Companies = []Source{{Registry: db.Bluetooth, URL: s.URL, Min: 2}}
 	c.Warn = func(error) { warnings++ }
 	return c, &warnings, func() []db.Entry {
 		b, _ := os.ReadFile(filepath.Join(c.Dir, "bluetooth-companies.tsv.gz"))
@@ -138,7 +139,7 @@ func version(t *testing.T, c Config) db.Version {
 }
 
 func TestCompanies(t *testing.T) {
-	f, b := &fake{rows: 100}, &fake{body: twoCompanies, etag: `"b1"`}
+	f, b := &fake{rows: 100}, &fake{body: twoCompanies}
 	c, warnings, saved := withCompanies(t, f, b)
 	run(t, c, true)
 	run(t, c, false)
@@ -148,7 +149,7 @@ func TestCompanies(t *testing.T) {
 	}
 	// Each list changes on its own.
 	c.Now = c.Now.Add(24 * time.Hour)
-	b.body, b.etag = `[{"code":76,"name":"Apple"},{"code":6,"name":"Microsoft"}]`, `"b2"`
+	b.body = strings.Replace(twoCompanies, "Apple, Inc.", "Apple", 1)
 	run(t, c, true)
 	v := version(t, c)
 	if v.SHA256 != first.SHA256 || v.Updated != first.Updated || v.Bluetooth.SHA256 == first.Bluetooth.SHA256 || v.Bluetooth.Updated == first.Updated {
@@ -166,7 +167,7 @@ func TestBadCompaniesOnlyWarn(t *testing.T) {
 	for name, breakIt := range map[string]func(*fake){
 		"status":     func(b *fake) { b.status = 418 },
 		"error page": func(b *fake) { b.body = "<html>" },
-		"too few":    func(b *fake) { b.body = `[{"code":76,"name":"Apple"}]` },
+		"too few":    func(b *fake) { b.body = "company_identifiers:\n  - value: 0x004C\n    name: 'Apple'\n" },
 	} {
 		f, b := &fake{rows: 100}, &fake{body: twoCompanies}
 		c, warnings, saved := withCompanies(t, f, b)
@@ -186,12 +187,79 @@ func TestBadCompaniesOnlyWarn(t *testing.T) {
 }
 
 func TestDamagedCompaniesAreReplaced(t *testing.T) {
-	c, _, saved := withCompanies(t, &fake{rows: 100}, &fake{body: twoCompanies, etag: `"b1"`})
+	c, _, saved := withCompanies(t, &fake{rows: 100}, &fake{body: twoCompanies})
 	run(t, c, true)
 	os.WriteFile(filepath.Join(c.Dir, "bluetooth-companies.tsv.gz"), []byte("junk"), 0o644)
 	run(t, c, true)
 	if len(saved()) != 2 {
 		t.Fatal(saved())
+	}
+}
+
+// The services come from several lists and are published as one.
+func TestServices(t *testing.T) {
+	c, warnings, _ := withCompanies(t, &fake{rows: 100}, &fake{body: twoCompanies})
+	member, standard := &fake{body: "uuids:\n - uuid: 0xFD5A\n   name: Samsung\n"}, &fake{body: "uuids:\n - uuid: 0x180D\n   name: Heart Rate\n   id: org.x\n"}
+	for registry, f := range map[string]*fake{db.Member: member, db.Service: standard} {
+		s := httptest.NewServer(f)
+		t.Cleanup(s.Close)
+		c.Services = append(c.Services, Source{Registry: registry, URL: s.URL, Min: 1})
+	}
+	saved := func() string {
+		b, _ := os.ReadFile(filepath.Join(c.Dir, "bluetooth-services.tsv.gz"))
+		es, _ := db.Decode(bytes.NewReader(b))
+		return fmt.Sprint(es)
+	}
+	run(t, c, true)
+	run(t, c, false)
+	want := "[{180D Bluetooth service Heart Rate} {FD5A Bluetooth member Samsung}]"
+	if v := version(t, c); saved() != want || v.Services.Count != 2 || v.Bluetooth.Count != 2 {
+		t.Fatalf("%s, %+v", saved(), v)
+	}
+	// One broken list keeps all the services as they were.
+	standard.status, member.body = 418, "uuids:\n - uuid: 0xFD5A\n   name: Changed\n"
+	run(t, c, false)
+	if saved() != want || *warnings != 1 {
+		t.Fatalf("%s, %d warnings", saved(), *warnings)
+	}
+}
+
+func TestSmallListMayLoseOne(t *testing.T) {
+	list := func(n int) string {
+		s := "company_identifiers:\n"
+		for i := range n {
+			s += fmt.Sprintf("  - value: 0x%04X\n    name: 'Co %d'\n", i, i)
+		}
+		return s
+	}
+	b := &fake{body: list(17)}
+	c, warnings, saved := withCompanies(t, &fake{rows: 100}, b)
+	run(t, c, true)
+	b.body = list(16)
+	run(t, c, true)
+	b.body = list(8)
+	run(t, c, false)
+	if len(saved()) != 16 || *warnings != 1 {
+		t.Fatalf("%d entries, %d warnings", len(saved()), *warnings)
+	}
+}
+
+// The other names are a list of their own, and nothing is written when all the
+// lists are the same as before.
+func TestNames(t *testing.T) {
+	c, _, _ := withCompanies(t, &fake{rows: 100}, &fake{body: twoCompanies})
+	s := httptest.NewServer(&fake{body: "appearance_values:\n - category: 0x001\n   name: Phone\n"})
+	t.Cleanup(s.Close)
+	c.Names = []Source{{Registry: db.Appearance, URL: s.URL, Min: 1}}
+	run(t, c, true)
+	first := version(t, c)
+	if first.Names == nil || first.Names.Count != 1 || first.Services != nil {
+		t.Fatalf("%+v", first)
+	}
+	c.Now = c.Now.Add(24 * time.Hour)
+	run(t, c, false)
+	if v := version(t, c); *v.Names != *first.Names || *v.Bluetooth != *first.Bluetooth || v.Updated != first.Updated {
+		t.Fatalf("%+v", v)
 	}
 }
 
