@@ -17,8 +17,33 @@ concurrency:
   group: sync
   cancel-in-progress: false
 jobs:
-  sync:
+  # GitHub can delay or skip a scheduled run, so there can be several a day. The
+  # first that works does the job, and the others stop here.
+  check:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      needed: ${{ steps.today.outputs.needed }}
+    steps:
+      - id: today
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          needed=true
+          if [ "$EVENT" = schedule ]; then
+            today=$(date -u +%F)
+            # If GitHub can't say, sync anyway.
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/sync.yml/runs?status=success&created=%3E%3D$today&per_page=1" --jq .total_count) || count=0
+            echo "Syncs that worked since $today 00:00 UTC: $count"
+            [ "$count" = 0 ] || needed=false
+          fi
+          echo "needed=$needed" >>"$GITHUB_OUTPUT"
+  sync:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
