@@ -55,10 +55,15 @@ FORMAT, one rule per line, separated by tabs. Lines with # are notes.
                The ignored bits of the value must be 0. Value 00 with mask 00
                fits any data, and a service that is listed without data
    type        what the device is, such as AirTag. Empty if not known
-   status      such as "Owner nearby" or "Away from its owner". Can be empty
+   message     the name of the kind of message, such as Find My or Nearby Info.
+               Empty if it has no name of its own or the type already says it
+   status      what the message says about the device right now, such as "Owner
+               nearby" or "Away from its owner". Empty if it says nothing. The
+               name of a message is not a status
    confidence  documented, confirmed or reported
    source      the link the rule comes from
-Example: company, 004C, 120210, FFFF30, AirTag, Owner nearby, confirmed, <link>
+Example: company, 004C, 120210, FFFF30, AirTag, Find My, Owner nearby,
+confirmed, <link>
 Apple puts several messages in one broadcast. macwho splits them first, so a
 rule for 004C always starts at the type byte of one message.
 

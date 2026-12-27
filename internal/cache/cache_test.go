@@ -303,8 +303,8 @@ func TestMessagesAfterUpgrade(t *testing.T) {
 	s.publishCompanies("Apple")
 	load(t, o)
 	s.messages, _ = db.Encode([]db.Entry{
-		{Prefix: "004C", Registry: "company", Name: "12\tFF\tTag\t\treported\thttps://x"},
-		{Prefix: "004C", Registry: "something new", Name: "12\tFF\tTag\t\treported\thttps://x"},
+		{Prefix: "004C", Registry: "company", Name: "12\tFF\tTag\t\t\treported\thttps://x"},
+		{Prefix: "004C", Registry: "something new", Name: "12\tFF\tTag\t\t\treported\thttps://x"},
 	})
 	sum := sha256.Sum256(s.messages)
 	var v db.Version

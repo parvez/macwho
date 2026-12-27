@@ -69,6 +69,7 @@ type meaning struct {
 	Name       string `json:"name"`
 	Data       string `json:"data"`
 	Type       string `json:"type"`
+	Message    string `json:"message"`
 	Status     string `json:"status"`
 	Confidence string `json:"confidence"`
 	Source     string `json:"source"`
@@ -92,7 +93,7 @@ func broadcast(d *cache.Data, input string, parts []message.Part) (answer, bool)
 		for _, data := range p.Messages() {
 			m := meaning{ID: id, Registry: e.Registry, Name: e.Name, Data: fmt.Sprintf("%X", data), text: "unknown message"}
 			if r, ok := message.Match(d.Messages, p.Kind, p.ID, data); ok {
-				m.Type, m.Status, m.Confidence, m.Source, m.text = r.Type, r.Status, r.Confidence, r.Source, r.String()
+				m.Type, m.Message, m.Status, m.Confidence, m.Source, m.text = r.Type, r.Message, r.Status, r.Confidence, r.Source, r.String()
 				known = true
 			} else if e.Name != "" && !company {
 				m.text = "standard service"
