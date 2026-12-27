@@ -98,6 +98,29 @@ func load(dir string) (db.Version, map[string][]db.Entry, error) {
 	return v, old, nil
 }
 
+// waits are the pauses before trying a download again.
+var waits = []time.Duration{15 * time.Second, time.Minute}
+
+// send tries up to 3 times if the server can't be reached or is busy. Any other
+// answer would not change by asking again.
+func send(ctx context.Context, c *http.Client, req *http.Request) (*http.Response, error) {
+	for try := 0; ; try++ {
+		res, err := c.Do(req)
+		busy := err != nil || res.StatusCode >= 500 || res.StatusCode == http.StatusTooManyRequests
+		if !busy || try == len(waits) {
+			return res, err
+		}
+		if err == nil {
+			res.Body.Close()
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(waits[try]):
+		}
+	}
+}
+
 type parser func(io.Reader, string) ([]db.Entry, error)
 
 func download(ctx context.Context, c *http.Client, s Source, parse parser, prev db.Source, old []db.Entry) ([]db.Entry, db.Source, error) {
@@ -114,7 +137,7 @@ func download(ctx context.Context, c *http.Client, s Source, parse parser, prev 
 			req.Header.Set("If-Modified-Since", prev.LastModified)
 		}
 	}
-	res, err := c.Do(req)
+	res, err := send(ctx, c, req)
 	if err != nil {
 		return nil, prev, err
 	}
