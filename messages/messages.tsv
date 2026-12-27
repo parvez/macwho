@@ -16,7 +16,8 @@ company	004C	121930	FFFF30	AirPods	Find My	Away from its owner	reported	https://
 company	004C	0215	FFFF	iBeacon			confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
 company	004C	03	FF		AirPrint		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
 company	004C	05	FF	Apple device	AirDrop		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	06	FF	HomeKit accessory	HomeKit		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	06	FF	HomeKit accessory	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	11	FF	HomeKit accessory	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
 company	004C	07	FF	AirPods or Beats	Proximity Pairing		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
 company	004C	08	FF	Apple device	Hey Siri		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
 company	004C	09	FF		AirPlay		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
@@ -27,6 +28,65 @@ company	004C	0D	FF	Apple device	Hotspot	Looking for a hotspot	confirmed	https://
 company	004C	0E	FF	Apple device	Hotspot	Offers a hotspot	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
 company	004C	0F	FF	Apple device	Nearby Action		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
 company	004C	10	FF	Apple device	Nearby Info		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+
+# AirPods and Beats: the 4th and 5th bytes are the model, lowest byte first
+company	004C	0719000220	FFFFFEFFFF	AirPods 1	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719000320	FFFFFEFFFF	Powerbeats3	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719000520	FFFFFEFFFF	BeatsX	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719000620	FFFFFEFFFF	Beats Solo3	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719000920	FFFFFEFFFF	Beats Studio3	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719000A20	FFFFFEFFFF	AirPods Max (Lightning)	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719000B20	FFFFFEFFFF	Powerbeats Pro	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719000C20	FFFFFEFFFF	Beats Solo Pro	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719000D20	FFFFFEFFFF	Powerbeats 4	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719000E20	FFFFFEFFFF	AirPods Pro 1	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719000F20	FFFFFEFFFF	AirPods 2	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001020	FFFFFEFFFF	Beats Flex	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001120	FFFFFEFFFF	Beats Studio Buds	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001220	FFFFFEFFFF	Beats Fit Pro	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001320	FFFFFEFFFF	AirPods 3	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001420	FFFFFEFFFF	AirPods Pro 2 (Lightning)	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001620	FFFFFEFFFF	Beats Studio Buds +	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001720	FFFFFEFFFF	Beats Studio Pro	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001920	FFFFFEFFFF	AirPods 4	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001A20	FFFFFEFFFF	Beats Pill	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/colours.csv
+company	004C	0719001B20	FFFFFEFFFF	AirPods 4 (ANC)	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001D20	FFFFFEFFFF	Powerbeats Pro 2	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719001F20	FFFFFEFFFF	AirPods Max (USB-C)	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719002420	FFFFFEFFFF	AirPods Pro 2 (USB-C)	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719002520	FFFFFEFFFF	Beats Solo 4	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719002620	FFFFFEFFFF	Beats Solo Buds	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719002720	FFFFFEFFFF	AirPods Pro 3	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719002D20	FFFFFEFFFF	AirPods Max 2	Proximity Pairing		confirmed	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719002F20	FFFFFEFFFF	Powerbeats Fit	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719003020	FFFFFEFFFF	AirPods 5	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+company	004C	0719003620	FFFFFEFFFF	AirPods 5	Proximity Pairing		reported	https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+
+# HomeKit accessories: the 10th and 11th bytes are the kind, lowest byte first
+company	004C	0600000000000000000200	FF0000000000000000FFFF	HomeKit bridge	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000300	FF0000000000000000FFFF	HomeKit fan	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000400	FF0000000000000000FFFF	HomeKit garage door opener	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000500	FF0000000000000000FFFF	HomeKit light	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000600	FF0000000000000000FFFF	HomeKit lock	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000700	FF0000000000000000FFFF	HomeKit outlet	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000800	FF0000000000000000FFFF	HomeKit switch	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000900	FF0000000000000000FFFF	HomeKit thermostat	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000A00	FF0000000000000000FFFF	HomeKit sensor	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000B00	FF0000000000000000FFFF	HomeKit security system	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000C00	FF0000000000000000FFFF	HomeKit door	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000D00	FF0000000000000000FFFF	HomeKit window	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000E00	FF0000000000000000FFFF	HomeKit window covering	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000000F00	FF0000000000000000FFFF	HomeKit button	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000001000	FF0000000000000000FFFF	HomeKit range extender	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000001100	FF0000000000000000FFFF	HomeKit camera	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000001300	FF0000000000000000FFFF	HomeKit air purifier	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000001400	FF0000000000000000FFFF	HomeKit heater	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000001500	FF0000000000000000FFFF	HomeKit air conditioner	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000001600	FF0000000000000000FFFF	HomeKit humidifier	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000001700	FF0000000000000000FFFF	HomeKit dehumidifier	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000001C00	FF0000000000000000FFFF	HomeKit sprinkler	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000001D00	FF0000000000000000FFFF	HomeKit faucet	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+company	004C	0600000000000000001E00	FF0000000000000000FFFF	HomeKit shower	HomeKit		documented	https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
 
 # Microsoft: the lower 5 bits of the second byte are the kind of device
 company	0006	0101	FF1F	Xbox One	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
@@ -40,6 +100,25 @@ company	0006	010D	FF1F	Windows IoT device	Connected Devices		documented	https://
 company	0006	010E	FF1F	Surface Hub	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
 company	0006	010F	FF1F	Windows laptop	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
 company	0006	0110	FF1F	Windows tablet	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+
+# Samsung TVs and home devices: the lower 4 bits of the 3rd byte are the kind, the 4th byte is the power
+company	0075	420401	FFFF0F	Samsung TV			reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040101	FFFF0FFF	Samsung TV		On	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040140	FFFF0FFF	Samsung TV		On standby	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040180	FFFF0FFF	Samsung TV		Off	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	420403	FFFF0F	Samsung audio device			reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040301	FFFF0FFF	Samsung audio device		On	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040340	FFFF0FFF	Samsung audio device		On standby	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040380	FFFF0FFF	Samsung audio device		Off	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	420405	FFFF0F	Samsung fridge			reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040501	FFFF0FFF	Samsung fridge		On	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040540	FFFF0FFF	Samsung fridge		On standby	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040580	FFFF0FFF	Samsung fridge		Off	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	420406	FFFF0F	Samsung monitor			reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040601	FFFF0FFF	Samsung monitor		On	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040640	FFFF0FFF	Samsung monitor		On standby	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	42040680	FFFF0FFF	Samsung monitor		Off	reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
+company	0075	420C03	FFFF0F	Samsung home appliance			reported	https://github.com/blesploit/device-library/blob/main/vendors/samsung/observer/adv_decode.lua
 
 # Samsung trackers and phones. The lower 3 bits of the first byte are the state. Sources differ on state 4, so it has no status.
 service	FD5A	10	F8	Samsung SmartTag			confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
@@ -76,3 +155,17 @@ service	FCB2	0301	FF01	Tracker on Samsung's network	Unwanted tracking detection	
 service	FCB2	0300	FF01	Tracker on Samsung's network	Unwanted tracking detection	Away from its owner	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
 service	FCB2	0401	FF01	Tracker on Amazon's network	Unwanted tracking detection	Owner nearby	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
 service	FCB2	0400	FF01	Tracker on Amazon's network	Unwanted tracking detection	Away from its owner	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
+
+# Fitness machines that follow the Bluetooth standard. The 2nd byte is the kind.
+service	1826	00	00	Fitness machine			documented	https://www.bluetooth.com/specifications/specs/fitness-machine-service-1-0/
+service	1826	0001	00FF	Treadmill			confirmed	https://github.com/dudanov/python-pyftms/blob/master/src/pyftms/client/properties/machine_type.py
+service	1826	0002	00FF	Cross trainer			confirmed	https://github.com/dudanov/python-pyftms/blob/master/src/pyftms/client/properties/machine_type.py
+service	1826	0004	00FF	Step climber			confirmed	https://github.com/dudanov/python-pyftms/blob/master/src/pyftms/client/properties/machine_type.py
+service	1826	0008	00FF	Stair climber			confirmed	https://github.com/dudanov/python-pyftms/blob/master/src/pyftms/client/properties/machine_type.py
+service	1826	0010	00FF	Rowing machine			confirmed	https://github.com/dudanov/python-pyftms/blob/master/src/pyftms/client/properties/machine_type.py
+service	1826	0020	00FF	Exercise bike			confirmed	https://github.com/dudanov/python-pyftms/blob/master/src/pyftms/client/properties/machine_type.py
+
+# Smart home standards
+service	FCD2	40	E1	BTHome device	BTHome		documented	https://bthome.io/format/
+service	FCD2	41	E1	BTHome device	BTHome	Encrypted	documented	https://bthome.io/format/
+service	FFF6	00	FF	Matter device	Matter	Ready to be set up	documented	https://github.com/project-chip/connectedhomeip/blob/master/src/ble/CHIPBleServiceData.h

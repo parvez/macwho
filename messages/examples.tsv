@@ -33,3 +33,17 @@ packet:020106030333FE0A1633FE01020304050607	Chipolo (likely)
 packet:0201060303EDFE0D16EDFE0200FD3E5B4C9E3859DE	Tile
 0x004C:0D00	Apple device, Looking for a hotspot
 service:FD69:00	Samsung device, Find My Mobile
+0x004C:0719012720	AirPods Pro 3, Proximity Pairing (likely)
+0x004C:0719002420	AirPods Pro 2 (USB-C), Proximity Pairing
+0x004C:071901FF20	AirPods or Beats, Proximity Pairing
+0x004C:062D01A1A2A3A4A5A606000100	HomeKit lock, HomeKit
+0x004C:062D01A1A2A3A4A5A6FF000100	HomeKit accessory, HomeKit
+0x0075:4204018066	Samsung TV, Off (likely)
+0x0075:42040120	Samsung TV (likely)
+0x0075:42098102	unknown
+service:1826:010100	Treadmill
+service:1826:012100	Fitness machine
+packet:03032618	Fitness machine
+service:FCD2:40000102	BTHome device, BTHome
+service:FCD2:4100	BTHome device, Encrypted
+service:FFF6:00000FF1FF0180	Matter device, Ready to be set up

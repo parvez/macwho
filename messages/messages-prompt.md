@@ -37,13 +37,32 @@ SOURCES TO CHECK (open each one, don't answer from memory)
    https://arxiv.org/abs/2210.14702
 8. A study of the AirTag, table of its broadcast. Also separate from AirGuard:
    https://github.com/adamcatley/adamcatley.github.io/blob/master/docs/AirTag.md
-9. Search for new trackers or formats from Apple, Samsung, Google, Microsoft,
+9. HomeKit accessories, Apple's own code (Apache 2.0). The advertising file has
+   the order of the bytes, HAP.h the kinds:
+   https://github.com/apple/HomeKitADK/blob/master/HAP/HAPBLEAccessoryServer%2BAdvertising.c
+   https://github.com/apple/HomeKitADK/blob/master/HAP/HAP.h
+10. AirPods and Beats models, mars-devices (CC0):
+   https://github.com/marsian83/mars-devices/blob/main/sources/research/apple-beats.csv
+   Compare with this one (MIT), which doesn't use the same sources:
+   https://github.com/raulgg/pods-control/blob/main/docs/compatibility.md
+11. Samsung TVs, monitors, audio and home devices, device-library (MIT). It has
+   other makers too, so check what is new:
+   https://github.com/blesploit/device-library/tree/main/vendors
+12. Fitness machines, pyftms (Apache 2.0):
+   https://github.com/dudanov/python-pyftms/blob/master/src/pyftms/client/properties/machine_type.py
+13. Matter setup message (Apache 2.0) and BTHome:
+   https://github.com/project-chip/connectedhomeip/blob/master/src/ble/CHIPBleServiceData.h
+   https://bthome.io/format/
+14. Search for new trackers or formats from Apple, Samsung, Google, Microsoft,
    Tile, Chipolo, Pebblebee and Amazon since the list was last changed.
 
-ONLY FOR DOUBLE-CHECKING, NEVER COPY (GPL)
+ONLY FOR DOUBLE-CHECKING, NEVER COPY (GPL or a license that doesn't fit)
    https://github.com/furiousMAC/continuity/tree/master/messages
    https://github.com/theengs/decoder
    https://www.kismetwireless.net/docs/readme/datasources/bluetooth-trackers/
+   https://theapplewiki.com/wiki/Bluetooth_PIDs
+   https://github.com/PolarPatch/BlueWatch/blob/main/CREDITS.md
+   (its Samsung rules come from device-library. Its credits list more sources)
    (Kismet uses some of AirGuard's rules, so the two don't confirm each other)
 Also don't build the list from Sniffypedia (ODbL license).
 
@@ -81,8 +100,8 @@ RULES
   nearby, so leave the status empty for them.
 - Write the names in your own plain words. Don't copy text from the sources.
 - Don't include rules that need calculations, such as BTHome temperatures.
-- NOTICE credits AirGuard (Apache 2.0) and reelyActive (MIT), with their license
-  texts. Add any new project that rules are built from.
+- NOTICE credits every project that rules are built from, with its license text.
+  Add new ones.
 
 CHECK
 - examples.tsv must pass. Its lines marked "real" came from real devices, so
