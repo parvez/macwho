@@ -122,6 +122,117 @@ export function meaning(r) {
   return [r.type, r.status || r.message].filter(Boolean).join(', ') + (r.confidence === 'reported' ? ' (likely)' : '');
 }
 
+// buildFields reads bluetooth-values.tsv, which says how to read the values in
+// messages.
+export function buildFields(tsv) {
+  return tsv.split('\n').filter(Boolean).map((line) => {
+    const [id, kind, value, mask, name, start, length, format, factor, unit, words, source] = line.split('\t');
+    const [by, places] = factor.split(':');
+    return {
+      id, kind, value: bytes(value), mask: bytes(mask), name, start: Number(start), length: Number(length), format,
+      factor: Number(by), places: Number(places ?? by.split('.')[1]?.length ?? 0), unit, source, fixed: words,
+      words: new Map(format === 'fixed' || !words ? [] : words.split('|').map((w) => {
+        const at = w.indexOf('=');
+        return [Number(w.slice(0, at)), w.slice(at + 1)];
+      })),
+    };
+  });
+}
+
+// values reads all values in a message, as [name, text].
+export function values(fields, { kind, id }, data) {
+  const out = [];
+  const found = fields.filter((f) => f.kind === kind && f.id === id && kind !== 'bthome'
+    && f.mask.every((m, i) => i < data.length && (data[i] & m) === f.value[i]));
+  for (const f of found.sort((a, b) => a.start - b.start)) {
+    const end = f.length ? f.start + f.length : data.length;
+    if (f.start > data.length || end > data.length) continue; // cut short
+    const own = data.slice(f.start, end);
+    const text = f.format === 'bthome' ? '' : read(f, own);
+    if (f.format === 'bthome') out.push(...readings(fields, own));
+    else if (text) out.push([f.name, text]);
+  }
+  return out;
+}
+
+// BTHome's readings are an object ID and its data, over and over. Nothing after an
+// unknown one can be read, because its length isn't known.
+function readings(fields, data) {
+  const out = [];
+  for (let i = 0; i < data.length;) {
+    const id = data[i++].toString(16).toUpperCase().padStart(4, '0');
+    const f = fields.find((x) => x.kind === 'bthome' && x.id === id);
+    if (!f || (!f.length && i >= data.length)) break;
+    const n = f.length || (f.format === 'command' ? (data[i++] & 0x1F) + 1 : data[i++]);
+    if (i + n > data.length) break;
+    const text = read(f, data.slice(i, i + n));
+    if (text) out.push([f.name, text]);
+    i += n;
+  }
+  return out;
+}
+
+const hexOf = (data) => data.map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join('');
+
+function read(f, data) {
+  if (f.format === 'fixed') return f.fixed;
+  if (!data.length) return '';
+  const base = f.format.replace(/-be$/, '');
+  switch (base) {
+    case 'hex': return hexOf(data);
+    case 'uuid': return hexOf(data).replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+    case 'text':
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(data)).replace(/[^\P{C}]|[^\S ]/gu, '').trim();
+      } catch {
+        return hexOf(data);
+      }
+    case 'eddystone-link': return link(data);
+    case 'version': return data.toReversed().join('.');
+    case 'steps': case 'command': {
+      const word = f.words.get(data[0]) ?? String(data[0]);
+      return word && data.length === 2 ? `${word}, steps: ${data[1]}` : word;
+    }
+  }
+  const n = (base === f.format ? data.toReversed() : data).reduce((sum, b) => sum * 256 + b, 0);
+  if (f.words.has(n)) return f.words.get(n);
+  if (base === 'time') return `${new Date(n * 1000).toISOString().slice(0, 19).replace('T', ' ')} UTC`;
+  const value = (base === 'signed' && data.length && n >= 2 ** (8 * data.length - 1) ? n - 2 ** (8 * data.length) : n) * f.factor;
+  if (base === 'duration') return duration(Math.trunc(value));
+  return decimal(value, f.places) + (['%', '°', ''].includes(f.unit) ? '' : ' ') + f.unit;
+}
+
+// Halves are rounded away from zero, and zeros at the end left out.
+function decimal(v, places) {
+  const scale = 10 ** places;
+  const n = Math.floor(Math.abs(v) * scale + 0.5 + 1e-6);
+  const rest = places ? String(n % scale).padStart(places, '0').replace(/0+$/, '') : '';
+  return (v < 0 && n ? '-' : '') + Math.floor(n / scale) + (rest && `.${rest}`);
+}
+
+// The two largest units.
+function duration(seconds) {
+  const out = [];
+  for (const [unit, size] of [['d', 86400], ['h', 3600], ['min', 60], ['s', 1]]) {
+    const n = Math.floor(seconds / size);
+    if (n) out.push(`${n} ${unit}`);
+    else if (out.length) break;
+    seconds %= size;
+    if (out.length === 2) break;
+  }
+  return out.join(' ') || '0 s';
+}
+
+// How Eddystone shortens links.
+const STARTS = ['http://www.', 'https://www.', 'http://', 'https://'];
+const ENDS = ['com/', 'org/', 'edu/', 'net/', 'info/', 'biz/', 'gov/', 'com', 'org', 'edu', 'net', 'info', 'biz', 'gov'];
+
+function link([first, ...rest]) {
+  const allowed = rest.every((b) => b < ENDS.length || (b > 0x20 && b < 0x7F));
+  if (!STARTS[first] || !allowed) return '';
+  return STARTS[first] + rest.map((b) => (ENDS[b] ? `.${ENDS[b]}` : String.fromCharCode(b))).join('');
+}
+
 export function lookup(ix, hex) {
   for (const n of [9, 7, 6]) {
     const found = hex.length >= n && ix.by.get(hex.slice(0, n));

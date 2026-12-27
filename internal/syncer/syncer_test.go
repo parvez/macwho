@@ -311,6 +311,23 @@ func TestMessages(t *testing.T) {
 	}
 }
 
+func TestValues(t *testing.T) {
+	c, warnings, _ := withCompanies(t, &fake{rows: 100}, &fake{body: twoCompanies})
+	c.Values = filepath.Join(t.TempDir(), "values.tsv")
+	save := func(body string) { os.WriteFile(c.Values, []byte(body), 0o644) }
+	save("company\t004C\t12\tFF\tBattery\t1\t1\tnumber\t1\t%\t\thttps://x\n")
+	run(t, c, true)
+	first := version(t, c)
+	if first.Values == nil || first.Values.Count != 1 || first.Messages != nil {
+		t.Fatalf("%+v", first)
+	}
+	save("junk\n")
+	run(t, c, false)
+	if v := version(t, c); *v.Values != *first.Values || *warnings != 1 {
+		t.Fatalf("%+v, %d warnings", v, *warnings)
+	}
+}
+
 // flaky fails a number of times before it hands over to next.
 type flaky struct {
 	fails, status, calls int

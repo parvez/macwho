@@ -10,6 +10,7 @@ on:
       - cmd/macwho-sync/**
       - internal/**
       - messages/messages.tsv
+      - messages/values.tsv
       - web/**
       - scripts/apt-repo.sh
       - scripts/publish-apt.sh

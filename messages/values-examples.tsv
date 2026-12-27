@@ -1,0 +1,35 @@
+# Broadcasts and the values macwho must find in them. The Go and the web tests both use these.
+# real = seen from a real device
+0x004C:12196112701553c63bc15b7909c0015cb2282e5c00a1abb5a100d9	Battery: Medium	real
+0x004C:12021003	Battery: Full	real
+0x004C:1202D003	Battery: Very low
+0x004C:1202B003	Battery: Low
+0x004C:12020001		real
+0x004C:1202
+0x004C:0215000102030405060708090A0B0C0D0E0F00010102C5	Beacon ID: 00010203-0405-0607-0809-0A0B0C0D0E0F; Major number: 1; Minor number: 258; Signal at 1 meter: -59 dBm
+service:FEAA:00EE000102030405060708090A0B0C0D0E0F0000	Signal at 0 meters: -18 dBm; Namespace: 00010203040506070809; Instance: 0A0B0C0D0E0F
+service:FEAA:10EE03676F6F2E676C2F53367A543650	Signal at 0 meters: -18 dBm; Link: https://goo.gl/S6zT6P
+service:FEAA:1012016578616D706C6507	Signal at 0 meters: 18 dBm; Link: https://www.example.com
+service:FEAA:100009	Signal at 0 meters: 0 dBm
+service:FEAA:20000BB816800000006400015180	Battery: 3 V; Temperature: 22.5 °C; Packets sent: 100; Running for: 2 h 24 min
+service:FEAA:200000008000000000640000000A	Packets sent: 100; Running for: 1 s
+service:FEAA:20000BB8FF400000006400D2F000	Battery: 3 V; Temperature: -0.8 °C; Packets sent: 100; Running for: 16 d
+service:FEAA:2001AABB
+service:FCD2:4002CA0903BF13	Temperature: 25.06 °C; Humidity: 50.55%
+service:FCD2:40016402F0D80C5E0B	Battery: 100%; Temperature: -100 °C; Voltage: 2.91 V
+service:FCD2:42112233445566016405138A14	Battery: 100%; Light: 13460.67 lx
+service:FCD2:443A01	Button: Press
+service:FCD2:443A00
+service:FCD2:443C0203	Dimmer: Turned right, steps: 3
+service:FCD2:443B0002	Command: Toggle
+service:FCD2:443B010305	Command: Step up, steps: 5
+service:FCD2:401A011F002801	Door: Open; Lock: Locked; Safety: Safe
+service:FCD2:40530548656C6C6F5402AABB	Text: Hello; Raw: AABB
+service:FCD2:40505D396164	Time: 2023-05-14 19:41:17 UTC
+service:FCD2:40F00100F100010204F2000106	Device type: 1; Firmware: 4.2.1.0; Firmware: 6.1.0
+service:FCD2:4058F6583C	Temperature: -3.5 °C; Temperature: 21 °C
+service:FCD2:40620C000000	Speed: 0.000012 m/s
+service:FCD2:400164EE0102CA09	Battery: 100%
+service:FCD2:40016402CA	Battery: 100%
+service:FCD2:41A47266C95F730011223378237214
+service:FEED:0200fd3e5b4c9e3859de		real

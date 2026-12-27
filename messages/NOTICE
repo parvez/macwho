@@ -1,9 +1,9 @@
-The rules in messages.tsv were written for macwho. Many come from reading these
+The rules in messages.tsv and values.tsv were written for macwho. Many come from reading these
 projects, with thanks. Each rule links to its source.
 
 
 AirGuard, https://github.com/seemoo-lab/AirGuard
-Used for: Apple Find My, Samsung, Tile, Chipolo, Pebblebee and Google Find Hub.
+Used for: Apple Find My and its battery level, Samsung, Tile, Chipolo, Pebblebee and Google Find Hub.
 Changed: its checks were rewritten as values and masks, in new words.
 Apache License 2.0, below.
 
@@ -30,7 +30,7 @@ mars-devices, https://github.com/marsian83/mars-devices
 Used for: AirPods and Beats models. CC0 1.0 (public domain).
 
 advlib-ble-manufacturers, https://github.com/reelyactive/advlib-ble-manufacturers
-Used for: the kinds of Apple messages.
+Used for: the kinds of Apple messages, and the parts of an iBeacon.
 MIT License, below.
 
 

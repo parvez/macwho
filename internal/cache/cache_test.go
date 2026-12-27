@@ -20,6 +20,7 @@ type server struct {
 	companies     []byte
 	services      []byte
 	messages      []byte
+	values, names []byte
 	down          bool
 	versions      int
 	downloads     int
@@ -49,6 +50,10 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write(s.services)
 	case "/bluetooth-messages.tsv.gz":
 		w.Write(s.messages)
+	case "/bluetooth-values.tsv.gz":
+		w.Write(s.values)
+	case "/bluetooth-names.tsv.gz":
+		w.Write(s.names)
 	default:
 		http.NotFound(w, r)
 	}
@@ -321,5 +326,39 @@ func TestMessagesAfterUpgrade(t *testing.T) {
 	}
 	if s.versions != 2 || s.downloads != 1 {
 		t.Fatalf("%d checks, %d downloads", s.versions, s.downloads)
+	}
+}
+
+// The lists of values and names are not always there, so macwho asks for them
+// sooner than once a day, but not every time.
+func TestDetailsAfterUpgrade(t *testing.T) {
+	s, o := setup(t)
+	load(t, o)
+	o.Details = true
+	load(t, o)
+	if s.versions != 1 {
+		t.Fatalf("%d checks", s.versions)
+	}
+	s.values, _ = db.Encode([]db.Entry{
+		{Prefix: "004C", Registry: "company", Name: "12\tFF\tBattery\t1\t1\tnumber\t1\t%\t\thttps://x"},
+		{Prefix: "004C", Registry: "company", Name: "12\tFF\tBattery\t1\t1\tsomething new\t1\t%\t\thttps://x"},
+	})
+	s.names, _ = db.Encode([]db.Entry{
+		{Prefix: "0010", Registry: db.ADType, Name: "A"}, {Prefix: "0010", Registry: db.ADType, Name: "B"}})
+	var v db.Version
+	json.Unmarshal(s.version, &v)
+	sum := func(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
+	v.Values = &db.List{Count: 2, SHA256: sum(s.values)}
+	v.Names = &db.List{Count: 2, SHA256: sum(s.names)}
+	s.version, _ = json.Marshal(v)
+	o.Now = o.Now.Add(2 * time.Hour)
+	for range 2 {
+		d := load(t, o)
+		if len(d.Values) != 1 || d.Values[0].Name != "Battery" || d.Names[db.ADType]["0010"] != "A or B" || d.Stale != nil {
+			t.Fatalf("%v, %v, %v", d.Values, d.Names, d.Stale)
+		}
+	}
+	if s.versions != 2 {
+		t.Fatalf("%d checks", s.versions)
 	}
 }
