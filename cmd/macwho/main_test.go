@@ -180,8 +180,8 @@ func TestBroadcast(t *testing.T) {
 	v.Services = save("bluetooth-services.tsv.gz",
 		db.Entry{Prefix: "FEED", Registry: db.Member, Name: "Tile, Inc."}, db.Entry{Prefix: "180D", Registry: db.Service, Name: "Heart Rate"})
 	v.Messages = save("bluetooth-messages.tsv.gz",
-		db.Entry{Prefix: "004C", Registry: "company", Name: "1202\tFFFF\tAirTag\tOwner nearby\tconfirmed\thttps://x"},
-		db.Entry{Prefix: "FEED", Registry: "service", Name: "02\tFF\tTile\t\treported\thttps://x"})
+		db.Entry{Prefix: "004C", Registry: "company", Name: "1202\tFFFF\tAirTag\tFind My\tOwner nearby\tconfirmed\thttps://x"},
+		db.Entry{Prefix: "FEED", Registry: "service", Name: "02\tFF\tTile\t\t\treported\thttps://x"})
 	raw, _ = json.Marshal(v)
 	os.WriteFile(filepath.Join(dir, "version.json"), raw, 0o644)
 
@@ -202,7 +202,7 @@ func TestBroadcast(t *testing.T) {
 			"packet:07FF4C0012021003\tApple, Inc.: AirTag, Owner nearby\nservice:FEED:0200\tTile, Inc.: Tile (likely)\n"},
 		{[]string{"--json", "0x004C:12021003"}, "", 0,
 			`{"input":"0x004C:12021003","prefix":"","registry":"","vendor":"Apple, Inc.","vendors":["Apple, Inc."],"randomized":false,"group":false,"shared":[],` +
-				`"messages":[{"id":"0x004C","registry":"Bluetooth","name":"Apple, Inc.","data":"12021003","type":"AirTag","status":"Owner nearby","confidence":"confirmed","source":"https://x"}]}` + "\n"},
+				`"messages":[{"id":"0x004C","registry":"Bluetooth","name":"Apple, Inc.","data":"12021003","type":"AirTag","message":"Find My","status":"Owner nearby","confidence":"confirmed","source":"https://x"}]}` + "\n"},
 	} {
 		out.Reset()
 		errs.Reset()

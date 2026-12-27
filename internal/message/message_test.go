@@ -72,7 +72,7 @@ func TestEveryRuleIsUsed(t *testing.T) {
 }
 
 func TestParseRejects(t *testing.T) {
-	const good = "company\t004C\t1202\tFFFF\tA\t\treported\thttps://x"
+	const good = "company\t004C\t1202\tFFFF\tA\t\t\treported\thttps://x"
 	if _, err := Parse(strings.NewReader("# note\n\n" + good + "\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestParseRejects(t *testing.T) {
 		"confidence":     strings.Replace(good, "reported", "sure", 1),
 		"no source":      strings.Replace(good, "https://x", "", 1),
 		"twice":          good + "\n" + good,
-		"neither wins":   "company\t004C\t1200\tFF00\tA\t\treported\thttps://x\ncompany\t004C\t0002\t00FF\tB\t\treported\thttps://x",
+		"neither wins":   "company\t004C\t1200\tFF00\tA\t\t\treported\thttps://x\ncompany\t004C\t0002\t00FF\tB\t\t\treported\thttps://x",
 		"one bad of two": good + "\nx",
 	} {
 		if _, err := Parse(strings.NewReader(body)); err == nil {

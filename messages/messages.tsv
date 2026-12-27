@@ -1,78 +1,78 @@
 # What Bluetooth broadcasts mean. One rule per line, separated by tabs:
-# kind, id, value, mask, type, status, confidence, source
+# kind, id, value, mask, type, message, status, confidence, source
 # messages-prompt.md explains the columns and how to update this list.
 
 # Apple Find My: the second byte is the length, short near the owner and long away from it. Two bits of the third are the kind of device.
-company	004C	120200	FFFF30	Apple device	Owner nearby	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
-company	004C	121900	FFFF30	Apple device	Away from its owner	reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
-company	004C	120210	FFFF30	AirTag	Owner nearby	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
-company	004C	121910	FFFF30	AirTag	Away from its owner	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
-company	004C	120220	FFFF30	Find My accessory	Owner nearby	reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
-company	004C	121920	FFFF30	Find My accessory	Away from its owner	reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
-company	004C	120230	FFFF30	AirPods	Owner nearby	reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
-company	004C	121930	FFFF30	AirPods	Away from its owner	reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
+company	004C	120200	FFFF30	Apple device	Find My	Owner nearby	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
+company	004C	121900	FFFF30	Apple device	Find My	Away from its owner	reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
+company	004C	120210	FFFF30	AirTag	Find My	Owner nearby	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
+company	004C	121910	FFFF30	AirTag	Find My	Away from its owner	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
+company	004C	120220	FFFF30	Find My accessory	Find My	Owner nearby	reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
+company	004C	121920	FFFF30	Find My accessory	Find My	Away from its owner	reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
+company	004C	120230	FFFF30	AirPods	Find My	Owner nearby	reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
+company	004C	121930	FFFF30	AirPods	Find My	Away from its owner	reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/DeviceManager.kt
 
 # Other Apple messages
-company	004C	0215	FFFF	iBeacon		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	03	FF		AirPrint	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	05	FF	Apple device	AirDrop	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	06	FF	HomeKit accessory		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	07	FF	AirPods or Beats		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	08	FF	Apple device	Hey Siri	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	09	FF		AirPlay	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	0A	FF		AirPlay	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	0B	FF	Apple Watch		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	0C	FF	Apple device	Handoff	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	0D	FF	Apple device	Looking for a hotspot	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	0E	FF	Apple device	Offers a hotspot	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	0F	FF	Apple device	Nearby Action	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
-company	004C	10	FF	Apple device	Nearby Info	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	0215	FFFF	iBeacon			confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	03	FF		AirPrint		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	05	FF	Apple device	AirDrop		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	06	FF	HomeKit accessory	HomeKit		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	07	FF	AirPods or Beats	Proximity Pairing		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	08	FF	Apple device	Hey Siri		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	09	FF		AirPlay		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	0A	FF		AirPlay		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	0B	FF	Apple Watch	Magic Switch		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	0C	FF	Apple device	Handoff		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	0D	FF	Apple device	Hotspot	Looking for a hotspot	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	0E	FF	Apple device	Hotspot	Offers a hotspot	confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	0F	FF	Apple device	Nearby Action		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	10	FF	Apple device	Nearby Info		confirmed	https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
 
 # Microsoft: the lower 5 bits of the second byte are the kind of device
-company	0006	0101	FF1F	Xbox One		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
-company	0006	0106	FF1F	iPhone		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
-company	0006	0107	FF1F	iPad		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
-company	0006	0108	FF1F	Android device		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
-company	0006	0109	FF1F	Windows desktop		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
-company	0006	010B	FF1F	Windows phone		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
-company	0006	010C	FF1F	Linux device		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
-company	0006	010D	FF1F	Windows IoT device		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
-company	0006	010E	FF1F	Surface Hub		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
-company	0006	010F	FF1F	Windows laptop		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
-company	0006	0110	FF1F	Windows tablet		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	0101	FF1F	Xbox One	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	0106	FF1F	iPhone	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	0107	FF1F	iPad	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	0108	FF1F	Android device	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	0109	FF1F	Windows desktop	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	010B	FF1F	Windows phone	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	010C	FF1F	Linux device	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	010D	FF1F	Windows IoT device	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	010E	FF1F	Surface Hub	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	010F	FF1F	Windows laptop	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
+company	0006	0110	FF1F	Windows tablet	Connected Devices		documented	https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cdp/77b446d0-8cea-4821-ad21-fabdf4d9a569
 
 # Samsung trackers and phones. The lower 3 bits of the first byte are the state. Sources differ on state 4, so it has no status.
-service	FD5A	10	F8	Samsung SmartTag		confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
-service	FD5A	11	FF	Samsung SmartTag	Just left its owner	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
-service	FD5A	12	FF	Samsung SmartTag	Away from its owner	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
-service	FD5A	13	FF	Samsung SmartTag	Away from its owner	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
-service	FD5A	15	FF	Samsung SmartTag	Owner nearby	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
-service	FD5A	16	FF	Samsung SmartTag	Owner nearby	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
-service	FD69	00	00	Samsung device		confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungFindMyMobile.kt
+service	FD5A	10	F8	Samsung SmartTag			confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
+service	FD5A	11	FF	Samsung SmartTag		Just left its owner	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
+service	FD5A	12	FF	Samsung SmartTag		Away from its owner	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
+service	FD5A	13	FF	Samsung SmartTag		Away from its owner	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
+service	FD5A	15	FF	Samsung SmartTag		Owner nearby	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
+service	FD5A	16	FF	Samsung SmartTag		Owner nearby	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungTracker.kt
+service	FD69	00	00	Samsung device	Find My Mobile		confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/SamsungFindMyMobile.kt
 
 # Trackers that do not say where their owner is. Older Chipolos do, but only the address tells which ones.
-service	FEED	0200	FFFF	Tile		confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/Tile.kt
-service	FE33	00	00	Chipolo		reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/Chipolo.kt
-service	FA25	00	00	Pebblebee		reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/PebbleBee.kt
+service	FEED	0200	FFFF	Tile			confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/Tile.kt
+service	FE33	00	00	Chipolo			reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/Chipolo.kt
+service	FA25	00	00	Pebblebee			reported	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/PebbleBee.kt
 
 # Google Find Hub trackers and phones
-service	FEAA	40	FF	Find Hub device		documented	https://developers.google.com/nearby/fast-pair/specifications/extensions/fmdn
-service	FEAA	41	FF	Find Hub device	Away from its owner	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/GoogleFindMyNetwork.kt
+service	FEAA	40	FF	Find Hub device			documented	https://developers.google.com/nearby/fast-pair/specifications/extensions/fmdn
+service	FEAA	41	FF	Find Hub device		Away from its owner	confirmed	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/GoogleFindMyNetwork.kt
 
 # Eddystone
-service	FEAA	00	FF	Eddystone beacon	Sends an ID	documented	https://github.com/google/eddystone/blob/master/protocol-specification.md
-service	FEAA	10	FF	Eddystone beacon	Sends a link	documented	https://github.com/google/eddystone/blob/master/protocol-specification.md
-service	FEAA	20	FF	Eddystone beacon	Sends its battery and temperature	documented	https://github.com/google/eddystone/blob/master/protocol-specification.md
-service	FEAA	30	FF	Eddystone beacon	Sends a changing ID	documented	https://github.com/google/eddystone/blob/master/protocol-specification.md
+service	FEAA	00	FF	Eddystone beacon	ID		documented	https://github.com/google/eddystone/blob/master/protocol-specification.md
+service	FEAA	10	FF	Eddystone beacon	Link		documented	https://github.com/google/eddystone/blob/master/protocol-specification.md
+service	FEAA	20	FF	Eddystone beacon	Battery and temperature		documented	https://github.com/google/eddystone/blob/master/protocol-specification.md
+service	FEAA	30	FF	Eddystone beacon	Changing ID		documented	https://github.com/google/eddystone/blob/master/protocol-specification.md
 
 # The shared tracker standard: the first byte is the network, the lowest bit of the second is set near the owner
-service	FCB2	0001	0001	Tracker	Owner nearby	documented	https://datatracker.ietf.org/doc/draft-ietf-dult-accessory-protocol/
-service	FCB2	0000	0001	Tracker	Away from its owner	documented	https://datatracker.ietf.org/doc/draft-ietf-dult-accessory-protocol/
-service	FCB2	0101	FF01	Tracker on Apple's network	Owner nearby	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
-service	FCB2	0100	FF01	Tracker on Apple's network	Away from its owner	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
-service	FCB2	0201	FF01	Tracker on Google's network	Owner nearby	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
-service	FCB2	0200	FF01	Tracker on Google's network	Away from its owner	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
-service	FCB2	0301	FF01	Tracker on Samsung's network	Owner nearby	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
-service	FCB2	0300	FF01	Tracker on Samsung's network	Away from its owner	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
-service	FCB2	0401	FF01	Tracker on Amazon's network	Owner nearby	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
-service	FCB2	0400	FF01	Tracker on Amazon's network	Away from its owner	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
+service	FCB2	0001	0001	Tracker	Unwanted tracking detection	Owner nearby	documented	https://datatracker.ietf.org/doc/draft-ietf-dult-accessory-protocol/
+service	FCB2	0000	0001	Tracker	Unwanted tracking detection	Away from its owner	documented	https://datatracker.ietf.org/doc/draft-ietf-dult-accessory-protocol/
+service	FCB2	0101	FF01	Tracker on Apple's network	Unwanted tracking detection	Owner nearby	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
+service	FCB2	0100	FF01	Tracker on Apple's network	Unwanted tracking detection	Away from its owner	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
+service	FCB2	0201	FF01	Tracker on Google's network	Unwanted tracking detection	Owner nearby	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
+service	FCB2	0200	FF01	Tracker on Google's network	Unwanted tracking detection	Away from its owner	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
+service	FCB2	0301	FF01	Tracker on Samsung's network	Unwanted tracking detection	Owner nearby	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
+service	FCB2	0300	FF01	Tracker on Samsung's network	Unwanted tracking detection	Away from its owner	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
+service	FCB2	0401	FF01	Tracker on Amazon's network	Unwanted tracking detection	Owner nearby	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03
+service	FCB2	0400	FF01	Tracker on Amazon's network	Unwanted tracking detection	Away from its owner	documented	https://datatracker.ietf.org/doc/html/draft-ledvina-apple-google-unwanted-trackers-03

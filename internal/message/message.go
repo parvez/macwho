@@ -28,16 +28,16 @@ const apple = "004C"
 // Rule matches a message that starts with Value, looking only at the bits set
 // in Mask.
 type Rule struct {
-	Kind, ID                         string
-	Value, Mask                      []byte
-	Type, Status, Confidence, Source string
+	Kind, ID                                  string
+	Value, Mask                               []byte
+	Type, Message, Status, Confidence, Source string
 }
 
 func fromFields(f []string) (Rule, error) {
-	if len(f) != 8 {
-		return Rule{}, fmt.Errorf("%d columns, want 8", len(f))
+	if len(f) != 9 {
+		return Rule{}, fmt.Errorf("%d columns, want 9", len(f))
 	}
-	r := Rule{Kind: f[0], ID: f[1], Type: f[4], Status: f[5], Confidence: f[6], Source: f[7]}
+	r := Rule{Kind: f[0], ID: f[1], Type: f[4], Message: f[5], Status: f[6], Confidence: f[7], Source: f[8]}
 	var err1, err2 error
 	r.Value, err1 = hex.DecodeString(f[2])
 	r.Mask, err2 = hex.DecodeString(f[3])
@@ -48,8 +48,8 @@ func fromFields(f []string) (Rule, error) {
 		return r, fmt.Errorf("bad id %q", r.ID)
 	case err1 != nil || err2 != nil || len(r.Value) == 0 || len(r.Value) != len(r.Mask):
 		return r, fmt.Errorf("bad value %q or mask %q", f[2], f[3])
-	case r.Type == "" && r.Status == "":
-		return r, fmt.Errorf("neither a type nor a status")
+	case r.Type == "" && r.Message == "" && r.Status == "":
+		return r, fmt.Errorf("no type, message or status")
 	case !slices.Contains([]string{"documented", "confirmed", Reported}, r.Confidence):
 		return r, fmt.Errorf("unknown confidence %q", r.Confidence)
 	case !strings.HasPrefix(r.Source, "https://"):
@@ -67,13 +67,17 @@ func isNumber(s string) bool {
 	return len(s) == 4 && strings.Trim(s, "0123456789ABCDEF") == ""
 }
 
-// String is the meaning in words, such as "AirTag, Owner nearby".
+// String is the meaning in words, such as "AirTag, Owner nearby". The kind of
+// message is only worth a mention when there is no status.
 func (r Rule) String() string {
-	s := r.Type
-	if s != "" && r.Status != "" {
+	s, rest := r.Type, r.Status
+	if rest == "" {
+		rest = r.Message
+	}
+	if s != "" && rest != "" {
 		s += ", "
 	}
-	s += r.Status
+	s += rest
 	if r.Confidence == Reported {
 		s += " (likely)"
 	}
@@ -137,7 +141,7 @@ func unclear(a, b Rule) bool {
 // Entry is the rule as a line of the published list.
 func (r Rule) Entry() db.Entry {
 	return db.Entry{Prefix: r.ID, Registry: r.Kind, Name: strings.Join([]string{
-		fmt.Sprintf("%X", r.Value), fmt.Sprintf("%X", r.Mask), r.Type, r.Status, r.Confidence, r.Source}, "\t")}
+		fmt.Sprintf("%X", r.Value), fmt.Sprintf("%X", r.Mask), r.Type, r.Message, r.Status, r.Confidence, r.Source}, "\t")}
 }
 
 // FromEntry reads what Entry wrote.

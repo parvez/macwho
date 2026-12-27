@@ -267,7 +267,7 @@ func TestMessages(t *testing.T) {
 	c, warnings, _ := withCompanies(t, &fake{rows: 100}, &fake{body: twoCompanies})
 	c.Messages = filepath.Join(t.TempDir(), "messages.tsv")
 	save := func(body string) { os.WriteFile(c.Messages, []byte(body), 0o644) }
-	const rule = "company\t004C\t12\tFF\tTag\t\treported\thttps://x\n"
+	const rule = "company\t004C\t12\tFF\tTag\t\t\treported\thttps://x\n"
 	save("# note\n" + rule)
 	run(t, c, true)
 	first := version(t, c)

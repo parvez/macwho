@@ -100,7 +100,7 @@ $ macwho service:FEED:0200fd3e5b4c9e3859de
 Tile, Inc.: Tile
 ```
 
-For a whole raw packet, use `packet:`, as in `macwho packet:07FF4C0012021003`. It prints a line for each message in the packet, and `--json` lists them in `messages`.
+For a whole raw packet, use `packet:`, as in `macwho packet:07FF4C0012021003`. It prints a line for each message in the packet, and `--json` lists them in `messages`, with the device type, the name of the message and the status apart. The status is what a message says about the device right now, so many have none.
 
 "Owner nearby" and "Away from its owner" are about the owner's phone, not about you. "(likely)" means that only one source says so. Anyone can send a fake broadcast, so don't rely on this for safety.
 

@@ -99,8 +99,8 @@ export function messagesOf({ kind, id, data }) {
 // buildRules reads bluetooth-messages.tsv.
 export function buildRules(tsv) {
   return tsv.split('\n').filter(Boolean).map((line) => {
-    const [id, kind, value, mask, type, status, confidence, source] = line.split('\t');
-    return { id, kind, value: bytes(value), mask: bytes(mask), type, status, confidence, source };
+    const [id, kind, value, mask, type, message, status, confidence, source] = line.split('\t');
+    return { id, kind, value: bytes(value), mask: bytes(mask), type, message, status, confidence, source };
   });
 }
 
@@ -117,8 +117,9 @@ export function match(rules, { kind, id }, data) {
   return best;
 }
 
+// The kind of message is only worth a mention when there is no status.
 export function meaning(r) {
-  return [r.type, r.status].filter(Boolean).join(', ') + (r.confidence === 'reported' ? ' (likely)' : '');
+  return [r.type, r.status || r.message].filter(Boolean).join(', ') + (r.confidence === 'reported' ? ' (likely)' : '');
 }
 
 export function lookup(ix, hex) {
