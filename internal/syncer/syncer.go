@@ -33,24 +33,33 @@ var IEEE = []Source{
 	{"IAB", "https://standards-oui.ieee.org/iab/iab.csv", 4000},
 }
 
-// Bluetooth are the company IDs. The Bluetooth SIG assigns them; this copy has a
-// license that allows publishing it again (web/bluetooth-companies.LICENSE.txt).
-var Bluetooth = Source{db.Bluetooth, "https://raw.githubusercontent.com/NordicSemiconductor/bluetooth-numbers-database/master/v1/company_ids.json", 3500}
+// The Bluetooth SIG assigns the company IDs and services, and keeps the lists.
+const sig = "https://bitbucket.org/bluetooth-SIG/public/raw/main/assigned_numbers/"
+
+var (
+	Companies = []Source{{db.Bluetooth, sig + "company_identifiers/company_identifiers.yaml", 3500}}
+	Services  = []Source{
+		{db.Member, sig + "uuids/member_uuids.yaml", 600},
+		{db.Service, sig + "uuids/service_uuids.yaml", 60},
+		{db.SDO, sig + "uuids/sdo_uuids.yaml", 10},
+	}
+)
 
 type Config struct {
 	Dir     string
 	Sources []Source
-	// Companies is the Bluetooth list. Without a URL it is left out.
-	Companies Source
-	Client    *http.Client
-	Now       time.Time
-	// Warn is told why the Bluetooth list could not be updated.
+	// The Bluetooth lists. Without sources they are left out.
+	Companies, Services []Source
+	Client              *http.Client
+	Now                 time.Time
+	// Warn is told why a Bluetooth list could not be updated.
 	Warn func(error)
 }
 
 const (
 	vendorsF   = "vendors.tsv.gz"
 	companiesF = "bluetooth-companies.tsv.gz"
+	servicesF  = "bluetooth-services.tsv.gz"
 	versionF   = "version.json"
 )
 
@@ -135,7 +144,8 @@ func fetch(ctx context.Context, c *http.Client, s Source, parse parser, prev db.
 	if n < s.Min {
 		return nil, prev, fmt.Errorf("%s: only %d entries, expected at least %d", s.Registry, n, s.Min)
 	}
-	if n*100 < before*98 {
+	// A few less is normal, also in a short list.
+	if n*100 < before*98 && n+2 < before {
 		return nil, prev, fmt.Errorf("%s: fell from %d to %d entries", s.Registry, before, n)
 	}
 	return entries, seen, nil
@@ -150,35 +160,42 @@ func encode(entries []db.Entry) ([]byte, string, error) {
 	return data, hex.EncodeToString(sum[:]), nil
 }
 
-// companies returns the new Bluetooth list, or nil data if it did not change.
-func companies(ctx context.Context, c Config, prev *db.List) (*db.List, []byte, error) {
-	var last db.List
-	var old []db.Entry
+// bluetooth returns a new Bluetooth list, or nil data if it did not change.
+func bluetooth(ctx context.Context, c Config, file string, sources []Source, prev *db.List) (*db.List, []byte, error) {
+	old := map[string][]db.Entry{}
+	last := ""
 	if prev != nil {
 		// If the saved file is missing or damaged, start over.
-		if raw, err := os.ReadFile(filepath.Join(c.Dir, companiesF)); err == nil {
-			if old, err = db.Decode(bytes.NewReader(raw)); err == nil {
-				last = *prev
+		if raw, err := os.ReadFile(filepath.Join(c.Dir, file)); err == nil {
+			if entries, err := db.Decode(bytes.NewReader(raw)); err == nil {
+				last = prev.SHA256
+				for _, e := range entries {
+					old[e.Registry] = append(old[e.Registry], e)
+				}
 			}
 		}
 	}
-	entries, seen, err := fetch(ctx, c.Client, c.Companies, db.ParseCompanies, last.Source, old)
+	var all []db.Entry
+	for _, s := range sources {
+		entries, _, err := fetch(ctx, c.Client, s, db.ParseYAML, db.Source{}, old[s.Registry])
+		if err != nil {
+			return nil, nil, err
+		}
+		all = append(all, entries...)
+	}
+	data, sum, err := encode(all)
 	if err != nil {
 		return nil, nil, err
 	}
-	data, sum, err := encode(entries)
-	if err != nil {
-		return nil, nil, err
-	}
-	if sum == last.SHA256 {
+	if sum == last {
 		return prev, nil, nil
 	}
-	return &db.List{Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(entries), SHA256: sum, Source: seen}, data, nil
+	return &db.List{Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum}, data, nil
 }
 
 // Run updates the files in c.Dir and reports whether the data changed. An IEEE
 // list that is missing, unreadable or too small leaves the old files alone. The
-// same problem with the Bluetooth list only leaves that list alone.
+// same problem with a Bluetooth list only leaves that list alone.
 func Run(ctx context.Context, c Config) (bool, error) {
 	prev, old, err := load(c.Dir)
 	if err != nil {
@@ -200,17 +217,24 @@ func Run(ctx context.Context, c Config) (bool, error) {
 	}
 	v, files := prev, map[string][]byte{}
 	if sum != prev.SHA256 {
-		v = db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth}
+		v = db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth, Services: prev.Services}
 		files[vendorsF] = data
 	}
-	if c.Companies.URL != "" {
-		list, data, err := companies(ctx, c, prev.Bluetooth)
+	for _, l := range []struct {
+		file    string
+		sources []Source
+		list    **db.List
+	}{{companiesF, c.Companies, &v.Bluetooth}, {servicesF, c.Services, &v.Services}} {
+		if len(l.sources) == 0 {
+			continue
+		}
+		list, data, err := bluetooth(ctx, c, l.file, l.sources, *l.list)
 		switch {
 		case err != nil && c.Warn != nil:
 			c.Warn(err)
 		case data != nil:
-			v.Bluetooth = list
-			files[companiesF] = data
+			*l.list = list
+			files[l.file] = data
 		}
 	}
 	if len(files) == 0 {

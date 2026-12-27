@@ -48,14 +48,13 @@ jobs:
           # A new repository must use the same hash format as this one.
           format=$(git rev-parse --show-object-format)
           cd data
-          cp ../web/bluetooth-companies.LICENSE.txt .
           if [ -d .git ] && [ -z "$(git status --porcelain)" ]; then
             exit 0
           fi
           # One commit, no history, so the repo does not grow every day.
           rm -rf .git
           git init -q --object-format="$format"
-          git add version.json ./*.tsv.gz bluetooth-companies.LICENSE.txt
+          git add version.json ./*.tsv.gz
           git -c user.name=Parvez -c user.email=126749+parvez@users.noreply.github.com \
             commit -qm "Update the vendor list"
           git -c credential.helper= -c credential.helper='!gh auth git-credential' \
@@ -63,7 +62,7 @@ jobs:
       - name: Build the web page
         run: |
           mkdir _site
-          cp web/index.html web/lookup.js web/bluetooth-companies.LICENSE.txt data/version.json data/*.tsv.gz _site/
+          cp web/index.html web/lookup.js data/version.json data/*.tsv.gz _site/
       - name: Add the apt repository
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}

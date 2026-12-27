@@ -20,7 +20,7 @@ func main() {
 		os.Exit(1)
 	}
 	changed, err := syncer.Run(context.Background(), syncer.Config{
-		Dir: *dir, Sources: syncer.IEEE, Companies: syncer.Bluetooth, Now: time.Now(),
+		Dir: *dir, Sources: syncer.IEEE, Companies: syncer.Companies, Services: syncer.Services, Now: time.Now(),
 		Client: &http.Client{Timeout: 5 * time.Minute},
 		Warn: func(err error) {
 			// GitHub shows lines that start like this on the run's page.

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
-<title>MAC address and Bluetooth company ID lookup | macwho</title>
-<meta name="description" content="Find out which company made a network device from its MAC address, look up a Bluetooth company ID, or search by company name. Free, no sign-up, and your search stays in your browser.">
+<title>MAC address and Bluetooth ID lookup | macwho</title>
+<meta name="description" content="Find out which company made a network device from its MAC address, look up a Bluetooth company ID or service, or search by company name. Free, no sign-up, and your search stays in your browser.">
 <style>
   :root { color-scheme: light dark; }
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
@@ -19,17 +19,16 @@
 </head>
 <body>
 <h1>macwho: MAC address lookup</h1>
-<p>Who made this network device? Type a MAC address, its first 6 digits, a company name, or a Bluetooth company ID such as 0x004C.</p>
-<input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="08:EA:40:12:34:56" aria-label="MAC address, company name or Bluetooth company ID">
+<p>Who made this network device? Type a MAC address, its first 6 digits, or a company name. For Bluetooth, type a company ID such as 0x004C or a service such as service:FD5A.</p>
+<input id="q" autofocus autocomplete="off" spellcheck="false" placeholder="08:EA:40:12:34:56" aria-label="MAC address, company name, Bluetooth company ID or service">
 <p id="status" role="status">Loading the list…</p>
 <table><tbody id="rows"></tbody></table>
-<p><small>The address list comes from IEEE's public registry. The Bluetooth company IDs come from
-<a href="https://github.com/NordicSemiconductor/bluetooth-numbers-database">Nordic Semiconductor's list</a>
-(<a href="bluetooth-companies.LICENSE.txt">license</a>). Your search stays in your browser.
+<p><small>The address list comes from IEEE's public registry. The Bluetooth company IDs and services come
+from the <a href="https://bitbucket.org/bluetooth-SIG/public">Bluetooth SIG</a>. Your search stays in your browser.
 To share a result, copy the page's address.
 <a href="https://github.com/parvez/macwho">Command-line tool and source</a></small></p>
 <script type="module">
-import { parse, parseCompany, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
+import { parse, parseCompany, parseService, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
 
 const q = document.getElementById('q');
 const status = document.getElementById('status');
@@ -55,15 +54,19 @@ try {
     const body = (await get(name)).body.pipeThrough(new DecompressionStream('gzip'));
     return buildIndex(await new Response(body).text());
   };
-  // Addresses still work without the Bluetooth list.
-  const [ix, bt] = await Promise.all([
+  // Addresses still work without the Bluetooth lists.
+  const [ix, bt, sv] = await Promise.all([
     load('vendors.tsv.gz'),
     version.bluetooth ? load('bluetooth-companies.tsv.gz').catch(() => null) : null,
+    version.bluetooth_services ? load('bluetooth-services.tsv.gz').catch(() => null) : null,
   ]);
   const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
   const ready = `${plural(version.count, 'block', 'blocks')}, updated ${version.updated.slice(0, 10)}.`
-    + (bt ? ` ${plural(version.bluetooth.count, 'Bluetooth company', 'Bluetooth companies')}, updated ${version.bluetooth.updated.slice(0, 10)}.` : '');
+    + (bt ? ` ${plural(version.bluetooth.count, 'Bluetooth company', 'Bluetooth companies')}, updated ${version.bluetooth.updated.slice(0, 10)}.` : '')
+    + (sv ? ` ${plural(version.bluetooth_services.count, 'Bluetooth service', 'Bluetooth services')}, updated ${version.bluetooth_services.updated.slice(0, 10)}.` : '');
   const withId = (e) => ({ prefix: `0x${e.prefix}`, name: e.name });
+  const asService = (e) => ({ prefix: `service:${e.prefix}`, name: e.name });
+  const byCompany = (e) => e.registry === 'Bluetooth member';
 
   const update = () => {
     const text = q.value.trim();
@@ -74,15 +77,24 @@ try {
       const found = bt.by.get(id);
       return found ? show('Bluetooth company ID', found.map(withId)) : show(`Unknown Bluetooth company ID 0x${id}.`);
     }
+    const service = parseService(text);
+    if (service) {
+      if (!sv) return show('The Bluetooth service list could not be loaded.');
+      const found = sv.by.get(service);
+      if (!found) return show(`Unknown Bluetooth service ${service}.`);
+      return show(byCompany(found[0]) ? 'Bluetooth service of this company' : 'Standard Bluetooth service', found.map(asService));
+    }
     const hex = parse(text);
     if (!hex) {
       const found = search(ix, text);
       const companies = bt ? search(bt, text) : [];
+      const services = sv ? search(sv, text) : [];
       const counts = [
         companies.length && plural(companies.length, 'Bluetooth company ID', 'Bluetooth company IDs'),
+        services.length && plural(services.length, 'Bluetooth service', 'Bluetooth services'),
         found.length && plural(found.length, 'matching block', 'matching blocks'),
       ].filter(Boolean);
-      return show(counts.join(', ') || 'No match.', [...companies.map(withId), ...found]);
+      return show(counts.join(', ') || 'No match.', [...companies.map(withId), ...services.map(asService), ...found]);
     }
     const r = lookup(ix, hex);
     if (r.vendors.length) return show('', r.vendors.map((name) => ({ prefix: r.prefix, name })));

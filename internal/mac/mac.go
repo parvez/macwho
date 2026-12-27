@@ -15,7 +15,7 @@ type Addr struct{ Hex string }
 // short octets macOS prints (8:ea:40:1:2:3).
 func Parse(s string) (Addr, error) {
 	in := strings.ToUpper(strings.TrimSpace(s))
-	bad := fmt.Errorf("not a MAC address, a prefix or a Bluetooth company ID like 0x004C: %q", s)
+	bad := fmt.Errorf("not a MAC address, a prefix, a Bluetooth company ID like 0x004C or a service like service:FD5A: %q", s)
 	var sep string
 	for _, c := range []string{":", "-", "."} {
 		if strings.Contains(in, c) {
@@ -57,9 +57,36 @@ func Parse(s string) (Addr, error) {
 // ParseCompany reads a Bluetooth company ID, 0x and up to 4 hex digits, and
 // returns the 4 digits. The 0x sets it apart from an address.
 func ParseCompany(s string) (string, bool) {
+	digits, ok := strings.CutPrefix(strings.ToUpper(strings.TrimSpace(s)), "0X")
+	if !ok {
+		return "", false
+	}
+	return number(digits)
+}
+
+// ParseService reads a Bluetooth service and returns its 4 digits. It is
+// service: and up to 4 hex digits, or the long form of the same number. A bare
+// number could also be a company ID.
+func ParseService(s string) (string, bool) {
 	in := strings.ToUpper(strings.TrimSpace(s))
-	digits, ok := strings.CutPrefix(in, "0X")
-	if !ok || digits == "" || len(digits) > 4 || strings.Trim(digits, "0123456789ABCDEF") != "" {
+	in, named := strings.CutPrefix(in, "SERVICE:")
+	in = strings.TrimSpace(in)
+	if long, ok := strings.CutSuffix(in, "-0000-1000-8000-00805F9B34FB"); ok {
+		digits, ok := strings.CutPrefix(long, "0000")
+		if !ok || len(digits) != 4 {
+			return "", false
+		}
+		return number(digits)
+	}
+	if !named {
+		return "", false
+	}
+	return number(strings.TrimPrefix(in, "0X"))
+}
+
+// number reads up to 4 hex digits and returns all 4.
+func number(digits string) (string, bool) {
+	if digits == "" || len(digits) > 4 || strings.Trim(digits, "0123456789ABCDEF") != "" {
 		return "", false
 	}
 	return strings.Repeat("0", 4-len(digits)) + digits, true
@@ -68,14 +95,15 @@ func ParseCompany(s string) (string, bool) {
 // Find returns the MAC addresses in text such as the output of "arp -a", as
 // they were written. Inside a line only complete, separated addresses count, so
 // times, IP addresses and long numbers are left alone. A line with nothing else
-// on it can hold any form Parse or ParseCompany accepts, so a list of prefixes or
-// company IDs works too.
+// on it can hold any form that Parse, ParseCompany or ParseService accepts, so a
+// list of those works too.
 func Find(text string) []string {
 	var found []string
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
 		_, err := Parse(line)
-		if _, company := ParseCompany(line); company || err == nil {
+		_, company := ParseCompany(line)
+		if _, service := ParseService(line); company || service || err == nil {
 			found = append(found, line)
 			continue
 		}

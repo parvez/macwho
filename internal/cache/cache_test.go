@@ -18,6 +18,7 @@ import (
 type server struct {
 	data, version []byte
 	companies     []byte
+	services      []byte
 	down          bool
 	versions      int
 	downloads     int
@@ -43,6 +44,8 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write(s.data)
 	case "/bluetooth-companies.tsv.gz":
 		w.Write(s.companies)
+	case "/bluetooth-services.tsv.gz":
+		w.Write(s.services)
 	default:
 		http.NotFound(w, r)
 	}
@@ -232,7 +235,7 @@ func TestCompaniesAfterUpgrade(t *testing.T) {
 	}
 	o.Offline = false
 	for range 2 {
-		if d := load(t, o); d.Companies["004C"] != "Apple" || d.Stale != nil {
+		if d := load(t, o); d.Companies["004C"].Name != "Apple" || d.Stale != nil {
 			t.Fatalf("%v, %v", d.Companies, d.Stale)
 		}
 	}
@@ -251,16 +254,43 @@ func TestBadCompaniesKeepTheOldOnes(t *testing.T) {
 	s.companies = []byte("junk")
 	o.Now = o.Now.Add(25 * time.Hour)
 	d := load(t, o)
-	if d.Index.Lookup("08EA40").Vendors[0] != "New Co" || d.Companies["004C"] != "Old" || d.Stale == nil {
+	if d.Index.Lookup("08EA40").Vendors[0] != "New Co" || d.Companies["004C"].Name != "Old" || d.Stale == nil {
 		t.Fatalf("%v, %v", d.Companies, d.Stale)
 	}
 	// Both are saved in a state that can be read, and the next check repairs it.
-	if d := load(t, o); d.Index.Lookup("08EA40").Vendors[0] != "New Co" || d.Companies["004C"] != "Old" {
+	if d := load(t, o); d.Index.Lookup("08EA40").Vendors[0] != "New Co" || d.Companies["004C"].Name != "Old" {
 		t.Fatalf("saved: %v", d.Companies)
 	}
 	s.companies = good
 	o.Now = o.Now.Add(25 * time.Hour)
-	if d := load(t, o); d.Companies["004C"] != "New" || d.Stale != nil {
+	if d := load(t, o); d.Companies["004C"].Name != "New" || d.Stale != nil {
 		t.Fatalf("%v, %v", d.Companies, d.Stale)
+	}
+}
+
+// Someone who has the companies but not the services gets those when needed.
+func TestServicesAfterUpgrade(t *testing.T) {
+	s, o := setup(t)
+	s.publishCompanies("Apple")
+	load(t, o)
+	s.services, _ = db.Encode([]db.Entry{{Prefix: "FD5A", Registry: db.Member, Name: "Samsung"}})
+	sum := sha256.Sum256(s.services)
+	var v db.Version
+	json.Unmarshal(s.version, &v)
+	v.Services = &db.List{Count: 1, SHA256: hex.EncodeToString(sum[:])}
+	s.version, _ = json.Marshal(v)
+	o.Companies = true
+	if d := load(t, o); d.Services != nil || s.versions != 1 {
+		t.Fatalf("a company lookup asked the server: %d", s.versions)
+	}
+	o.Services = true
+	for range 2 {
+		d := load(t, o)
+		if d.Services["FD5A"].Name != "Samsung" || d.Companies["004C"].Name != "Apple" || d.Stale != nil {
+			t.Fatalf("%v, %v, %v", d.Services, d.Companies, d.Stale)
+		}
+	}
+	if s.versions != 2 || s.downloads != 1 {
+		t.Fatalf("%d checks, %d downloads", s.versions, s.downloads)
 	}
 }
