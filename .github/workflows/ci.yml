@@ -55,3 +55,4 @@ jobs:
       # A problem with these is only a warning in a sync, so check them here.
       - run: test -s "$RUNNER_TEMP/data/bluetooth-companies.tsv.gz"
       - run: test -s "$RUNNER_TEMP/data/bluetooth-services.tsv.gz"
+      - run: test -s "$RUNNER_TEMP/data/bluetooth-names.tsv.gz"

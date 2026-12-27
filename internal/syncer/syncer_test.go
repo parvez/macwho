@@ -241,3 +241,22 @@ func TestSmallListMayLoseOne(t *testing.T) {
 		t.Fatalf("%d entries, %d warnings", len(saved()), *warnings)
 	}
 }
+
+// The other names are a list of their own, and nothing is written when all the
+// lists are the same as before.
+func TestNames(t *testing.T) {
+	c, _, _ := withCompanies(t, &fake{rows: 100}, &fake{body: twoCompanies})
+	s := httptest.NewServer(&fake{body: "appearance_values:\n - category: 0x001\n   name: Phone\n"})
+	t.Cleanup(s.Close)
+	c.Names = []Source{{Registry: db.Appearance, URL: s.URL, Min: 1}}
+	run(t, c, true)
+	first := version(t, c)
+	if first.Names == nil || first.Names.Count != 1 || first.Services != nil {
+		t.Fatalf("%+v", first)
+	}
+	c.Now = c.Now.Add(24 * time.Hour)
+	run(t, c, false)
+	if v := version(t, c); *v.Names != *first.Names || *v.Bluetooth != *first.Bluetooth || v.Updated != first.Updated {
+		t.Fatalf("%+v", v)
+	}
+}

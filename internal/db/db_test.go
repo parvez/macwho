@@ -98,8 +98,15 @@ func TestParseYAML(t *testing.T) {
 			[]Entry{{"1160", "R", "Example Limited"}, {"004C", "R", "Xi'an Co., Ltd."}, {"0001", "R", "It's # one: two"}}},
 		"services": {"# note\n\nuuids:\n - uuid: 0x1800\n   name: GAP\n   id: org.bluetooth.service.gap\n - uuid: 0xFEFF\n   name: \"The \\\"A\\\" Co.\"\n - uuid: 0xFEFE\n   name: Draeger: Medical\n",
 			[]Entry{{"1800", "R", "GAP"}, {"FEFF", "R", `The "A" Co.`}, {"FEFE", "R", "Draeger: Medical"}}},
+		"appearances": {"appearance_values:\n - category: 0x001\n   name: Phone\n - category: 0x003\n   name: Watch\n   subcategory:\n    - value: 0x01\n      name: Sports Watch\n    - value: 0x3F\n      name: Last\n",
+			[]Entry{{"0040", Appearance, "Phone"}, {"00C0", Appearance, "Watch"}, {"00C1", Appearance, "Sports Watch"}, {"00FF", Appearance, "Last"}}},
+		"packet parts": {"ad_types:\n - value: 0x10\n   name: Device ID\n   reference: A, B: C\n - value: 0x10\n   name: Security\n   reference: D\n",
+			[]Entry{{"0010", ADType, "Device ID"}, {"0010", ADType, "Security"}}},
+		"links": {"uri_schemes:\n - value: 0x0016\n   name: \"http:\"\n",
+			[]Entry{{"0016", URIScheme, "http:"}}},
 	} {
-		got, err := ParseYAML(strings.NewReader(c.in), "R")
+		registry := c.want[0].Registry
+		got, err := ParseYAML(strings.NewReader(c.in), registry)
 		if err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: got %q, %v", name, got, err)
 		}
@@ -122,6 +129,20 @@ func TestParseYAML(t *testing.T) {
 		"unknown field": head + " - uuid: 0x0001\n   label: A\n",
 	} {
 		if got, err := ParseYAML(strings.NewReader(in), "R"); err == nil {
+			t.Errorf("%s: want error, got %q", name, got)
+		}
+	}
+}
+
+func TestParseAppearancesRejects(t *testing.T) {
+	const head = "appearance_values:\n - category: 0x003\n   name: Watch\n   subcategory:\n"
+	for name, in := range map[string]string{
+		"value too big":    head + "    - value: 0x40\n      name: A\n",
+		"category too big": "appearance_values:\n - category: 0x400\n   name: A\n",
+		"twice":            head + "    - value: 0x01\n      name: A\n    - value: 0x01\n      name: B\n",
+		"cut off":          head + "    - value: 0x01\n",
+	} {
+		if got, err := ParseYAML(strings.NewReader(in), Appearance); err == nil {
 			t.Errorf("%s: want error, got %q", name, got)
 		}
 	}

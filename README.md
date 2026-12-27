@@ -98,6 +98,7 @@ Put the address, prefix, company name, company ID or service after a `#`: <https
 - `https://parvez.github.io/macwho/vendors.tsv.gz`: one line per block, `prefix<TAB>registry<TAB>company`
 - `https://parvez.github.io/macwho/bluetooth-companies.tsv.gz`: one line per Bluetooth company ID, `ID<TAB>Bluetooth<TAB>company`, with the ID as 4 hex digits. Its date, count and SHA-256 are under `bluetooth` in `version.json`.
 - `https://parvez.github.io/macwho/bluetooth-services.tsv.gz`: one line per Bluetooth service, `ID<TAB>type<TAB>name`. The type is `Bluetooth member` (the name is a company), `Bluetooth service` or `Bluetooth SDO` (the name is a service). The rest is under `bluetooth_services`.
+- `https://parvez.github.io/macwho/bluetooth-names.tsv.gz`: other names that help to read what a device broadcasts, in the same form. The type is `Bluetooth appearance` (the kind of device), `Bluetooth AD type` (a part of the packet, which can have two names) or `Bluetooth URI scheme` (how a link starts). The rest is under `bluetooth_names`.
 
 Download a list only when its SHA-256 changes. For addresses, use the longest prefix that matches (9, then 7, then 6 digits), and ignore blocks owned by "IEEE Registration Authority": they are split among other companies.
 

@@ -30,6 +30,11 @@ const (
 	Member    = "Bluetooth member"  // services that belong to one company
 	Service   = "Bluetooth service" // standard services, named by what they do
 	SDO       = "Bluetooth SDO"     // services of standards organizations
+
+	// These help to read what a device broadcasts. macwho only publishes them.
+	Appearance = "Bluetooth appearance" // kinds of device
+	ADType     = "Bluetooth AD type"    // parts of a packet
+	URIScheme  = "Bluetooth URI scheme" // how a broadcast link starts
 )
 
 type Entry struct{ Prefix, Registry, Name string }
@@ -41,10 +46,11 @@ type Version struct {
 	Count   int               `json:"count"`
 	SHA256  string            `json:"sha256"`
 	Sources map[string]Source `json:"sources,omitempty"`
-	// The Bluetooth lists of companies and services, if there are any. Older
+	// The Bluetooth lists of companies, services and other names, if any. Older
 	// copies of macwho ignore what they don't know, so this needs no new Format.
 	Bluetooth *List `json:"bluetooth,omitempty"`
 	Services  *List `json:"bluetooth_services,omitempty"`
+	Names     *List `json:"bluetooth_names,omitempty"`
 }
 
 // List describes one of the Bluetooth files.
@@ -108,12 +114,23 @@ func ParseCSV(r io.Reader, registry string) ([]Entry, error) {
 //	   id: org.bluetooth.service.gap
 //
 // So this is not a general YAML reader. Any line that does not fit rejects the
-// whole list.
+// whole list. Appearances have a second level: the number of a kind of device is
+// its category times 64 plus its value in that category.
 func ParseYAML(r io.Reader, registry string) ([]Entry, error) {
 	var out []Entry
 	seen := map[string]bool{}
 	var started bool
 	var code string
+	var category uint64
+	number := func(value string) bool {
+		var ok bool
+		code, ok = strings.CutPrefix(strings.ToUpper(value), "0X")
+		if !ok || code == "" || len(code) > 4 || !isHex(code) {
+			return false
+		}
+		code = strings.Repeat("0", 4-len(code)) + code
+		return true
+	}
 	sc := bufio.NewScanner(r)
 	for n := 1; sc.Scan(); n++ {
 		line := strings.TrimSpace(sc.Text())
@@ -124,12 +141,21 @@ func ParseYAML(r io.Reader, registry string) ([]Entry, error) {
 		field, value, _ := strings.Cut(line, ": ")
 		switch {
 		case !started:
-			started = line == "uuids:" || line == "company_identifiers:"
-			ok = started
-		case (field == "- uuid" || field == "- value") && code == "":
-			code, ok = strings.CutPrefix(value, "0x")
-			code = strings.ToUpper(code)
-			ok = ok && len(code) == 4 && isHex(code) && !seen[code]
+			ok = slices.Contains([]string{"uuids:", "company_identifiers:", "appearance_values:", "ad_types:", "uri_schemes:"}, line)
+			started = ok
+		case (field == "- uuid" || field == "- value" || field == "- category") && code == "":
+			ok = number(value)
+			if registry == Appearance && ok {
+				n, _ := strconv.ParseUint(code, 16, 16)
+				if field == "- category" {
+					category, ok = n<<6, n < 1<<10
+					n = 0
+				}
+				ok = ok && n < 64
+				code = fmt.Sprintf("%04X", category|n)
+			}
+			// The parts of a packet really have a number with two meanings.
+			ok = ok && (!seen[code] || registry == ADType)
 			seen[code] = true
 		case field == "name" && code != "":
 			var name string
@@ -138,7 +164,7 @@ func ParseYAML(r io.Reader, registry string) ([]Entry, error) {
 			ok = ok && name != ""
 			out = append(out, Entry{code, registry, name})
 			code = ""
-		case field == "id" && code == "" && len(out) > 0:
+		case (field == "id" || field == "reference" || line == "subcategory:") && code == "" && len(out) > 0:
 			ok = true
 		}
 		if !ok {

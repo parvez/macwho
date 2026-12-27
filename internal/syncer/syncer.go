@@ -43,15 +43,20 @@ var (
 		{db.Service, sig + "uuids/service_uuids.yaml", 60},
 		{db.SDO, sig + "uuids/sdo_uuids.yaml", 10},
 	}
+	Names = []Source{
+		{db.Appearance, sig + "core/appearance_values.yaml", 250},
+		{db.ADType, sig + "core/ad_types.yaml", 40},
+		{db.URIScheme, sig + "core/uri_schemes.yaml", 150},
+	}
 )
 
 type Config struct {
 	Dir     string
 	Sources []Source
 	// The Bluetooth lists. Without sources they are left out.
-	Companies, Services []Source
-	Client              *http.Client
-	Now                 time.Time
+	Companies, Services, Names []Source
+	Client                     *http.Client
+	Now                        time.Time
 	// Warn is told why a Bluetooth list could not be updated.
 	Warn func(error)
 }
@@ -60,6 +65,7 @@ const (
 	vendorsF   = "vendors.tsv.gz"
 	companiesF = "bluetooth-companies.tsv.gz"
 	servicesF  = "bluetooth-services.tsv.gz"
+	namesF     = "bluetooth-names.tsv.gz"
 	versionF   = "version.json"
 )
 
@@ -217,14 +223,14 @@ func Run(ctx context.Context, c Config) (bool, error) {
 	}
 	v, files := prev, map[string][]byte{}
 	if sum != prev.SHA256 {
-		v = db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth, Services: prev.Services}
+		v = db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth, Services: prev.Services, Names: prev.Names}
 		files[vendorsF] = data
 	}
 	for _, l := range []struct {
 		file    string
 		sources []Source
 		list    **db.List
-	}{{companiesF, c.Companies, &v.Bluetooth}, {servicesF, c.Services, &v.Services}} {
+	}{{companiesF, c.Companies, &v.Bluetooth}, {servicesF, c.Services, &v.Services}, {namesF, c.Names, &v.Names}} {
 		if len(l.sources) == 0 {
 			continue
 		}
