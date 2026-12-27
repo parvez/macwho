@@ -94,7 +94,7 @@ jobs:
       - name: Build the web page
         run: |
           mkdir _site
-          cp web/index.html web/lookup.js data/version.json data/*.tsv.gz _site/
+          cp -r web/index.html web/lookup.js web/assets data/version.json data/*.tsv.gz _site/
       - name: Add the apt repository
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
