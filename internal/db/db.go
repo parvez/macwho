@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -123,6 +124,70 @@ func ParseCompanies(r io.Reader, registry string) ([]Entry, error) {
 		return nil, fmt.Errorf("%s: list is empty", registry)
 	}
 	return out, nil
+}
+
+// ParseCompaniesYAML reads the same list as the Bluetooth SIG publishes it. The
+// file has one fixed layout, so this is not a general YAML reader. Any line that
+// does not fit rejects the whole list.
+func ParseCompaniesYAML(r io.Reader, registry string) ([]Entry, error) {
+	var out []Entry
+	seen := map[string]bool{}
+	var started bool
+	var code string
+	sc := bufio.NewScanner(r)
+	for n := 1; sc.Scan(); n++ {
+		line := strings.TrimSpace(sc.Text())
+		bad := fmt.Errorf("%s: bad line %d (%q)", registry, n, line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		if !started {
+			if line != "company_identifiers:" {
+				return nil, bad
+			}
+			started = true
+			continue
+		}
+		if value, ok := strings.CutPrefix(line, "- value: 0x"); ok && code == "" {
+			code = strings.ToUpper(value)
+			if len(code) != 4 || !isHex(code) || seen[code] {
+				return nil, bad
+			}
+			seen[code] = true
+			continue
+		}
+		value, ok := strings.CutPrefix(line, "name: ")
+		if !ok || code == "" {
+			return nil, bad
+		}
+		name, ok := unquote(value)
+		if name = strings.Join(strings.Fields(name), " "); !ok || name == "" {
+			return nil, bad
+		}
+		out = append(out, Entry{code, registry, name})
+		code = ""
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("%s: %w", registry, err)
+	}
+	if code != "" || len(out) == 0 {
+		return nil, fmt.Errorf("%s: list is empty or cut off", registry)
+	}
+	return out, nil
+}
+
+// unquote reads a YAML string in single quotes, where a quote is doubled, or in
+// double quotes, where escapes are close enough to Go's.
+func unquote(s string) (string, bool) {
+	if len(s) >= 2 && s[0] == '\'' && s[len(s)-1] == '\'' {
+		in := strings.ReplaceAll(s[1:len(s)-1], "''", "\x00")
+		return strings.ReplaceAll(in, "\x00", "'"), !strings.Contains(in, "'")
+	}
+	if strings.HasPrefix(s, `"`) {
+		out, err := strconv.Unquote(s)
+		return out, err == nil
+	}
+	return "", false
 }
 
 func compare(a, b Entry) int {

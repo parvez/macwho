@@ -36,7 +36,8 @@ With no address, macwho looks up every one in the text piped to it, for
 example: arp -a | macwho
 
 Once a day macwho checks online for a newer list.
-MACWHO_CACHE sets where the list is saved, MACWHO_URL where it comes from.
+Bluetooth company names also come straight from the Bluetooth SIG.
+MACWHO_CACHE sets where the lists are saved, MACWHO_URL where they come from.
 `
 
 type shared struct {
@@ -91,8 +92,13 @@ func options() (cache.Options, error) {
 		}
 		dir = filepath.Join(base, "macwho")
 	}
+	sig := env("MACWHO_SIG_URL", cache.SIGURL)
+	if sig == "off" {
+		sig = ""
+	}
 	return cache.Options{
-		Dir: dir, BaseURL: env("MACWHO_URL", "https://parvez.github.io/macwho/"),
+		SIGURL: sig,
+		Dir:    dir, BaseURL: env("MACWHO_URL", "https://parvez.github.io/macwho/"),
 		Now: time.Now(), Client: &http.Client{Timeout: 20 * time.Second},
 	}, nil
 }
@@ -190,6 +196,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if d.Stale != nil {
 		fmt.Fprintln(stderr, "macwho: could not update the saved list:", d.Stale)
 	}
+	if d.SIGProblem != nil {
+		fmt.Fprintln(stderr, "macwho: could not update the Bluetooth SIG's company list:", d.SIGProblem)
+	}
 	if update {
 		if d.Stale != nil {
 			return 3
@@ -197,6 +206,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%d entries, updated %s\n", d.Version.Count, d.Version.Updated)
 		if b := d.Version.Bluetooth; b != nil {
 			fmt.Fprintf(stdout, "%d Bluetooth companies, updated %s\n", b.Count, b.Updated)
+		}
+		if d.SIGCount > 0 {
+			fmt.Fprintf(stdout, "%d Bluetooth companies from the Bluetooth SIG\n", d.SIGCount)
 		}
 		return 0
 	}
