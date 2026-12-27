@@ -7,6 +7,8 @@ Find out which company made a network device from its MAC address, or a Bluetoot
 - **Web page:** <https://parvez.github.io/macwho/>
 - **Command line:** `macwho 08:EA:40:12:34:56`, or `arp -a | macwho` for the devices your computer has seen
 
+[![The web page: an address split into the part that names the maker and the part for this one device, with Raspberry Pi Foundation below](docs/web.png)](https://parvez.github.io/macwho/)
+
 The list comes from IEEE's four public registries (MA-L, MA-M, MA-S and IAB) and is checked once a day. Bluetooth company IDs and services come from the [Bluetooth SIG](https://bitbucket.org/bluetooth-SIG/public), which assigns them.
 
 ## Install
