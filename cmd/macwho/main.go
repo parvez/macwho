@@ -9,12 +9,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/parvez/macwho/internal/cache"
 	"github.com/parvez/macwho/internal/db"
 	"github.com/parvez/macwho/internal/mac"
+	"github.com/parvez/macwho/internal/message"
 )
 
 var version = "dev"
@@ -31,7 +33,8 @@ options:
   --offline   never use the network
 
 For Bluetooth: macwho 0x004C looks up a company ID, and macwho service:FD5A
-a service.
+a service. Add the data to see what a broadcast means: 0x004C:12021003,
+service:FEED:0200 or, for a whole raw packet, packet:07FF4C0012021003.
 
 With no address, macwho looks up every one in the text piped to it, for
 example: arp -a | macwho
@@ -55,10 +58,69 @@ type answer struct {
 	Randomized bool     `json:"randomized"`
 	Group      bool     `json:"group"`
 	Shared     []shared `json:"shared"`
+	// Only for the data of a broadcast.
+	Messages []meaning `json:"messages,omitempty"`
+}
+
+// meaning is what one message in a broadcast says.
+type meaning struct {
+	ID         string `json:"id"`
+	Registry   string `json:"registry"`
+	Name       string `json:"name"`
+	Data       string `json:"data"`
+	Type       string `json:"type"`
+	Status     string `json:"status"`
+	Confidence string `json:"confidence"`
+	Source     string `json:"source"`
+	text       string
+}
+
+// broadcast explains each part of a broadcast, and reports whether it knew any
+// of its messages.
+func broadcast(d *cache.Data, input string, parts []message.Part) (answer, bool) {
+	out := answer{Input: input, Vendors: []string{}, Shared: []shared{}}
+	known := false
+	for _, p := range parts {
+		e, id := d.Companies[p.ID], "0x"+p.ID
+		if p.Kind == message.Service {
+			e, id = d.Services[p.ID], "service:"+p.ID
+		}
+		company := e.Name != "" && e.Registry != db.Service && e.Registry != db.SDO
+		if company && !slices.Contains(out.Vendors, e.Name) {
+			out.Vendors = append(out.Vendors, e.Name)
+		}
+		for _, data := range p.Messages() {
+			m := meaning{ID: id, Registry: e.Registry, Name: e.Name, Data: fmt.Sprintf("%X", data), text: "unknown message"}
+			if r, ok := message.Match(d.Messages, p.Kind, p.ID, data); ok {
+				m.Type, m.Status, m.Confidence, m.Source, m.text = r.Type, r.Status, r.Confidence, r.Source, r.String()
+				known = true
+			} else if e.Name != "" && !company {
+				m.text = "standard service"
+				known = true
+			} else if len(data) == 0 {
+				m.text = "no data"
+			}
+			out.Messages = append(out.Messages, m)
+		}
+	}
+	if len(out.Vendors) > 0 {
+		out.Vendor = out.Vendors[0]
+	}
+	return out, known
 }
 
 func (a answer) text() string {
 	switch {
+	case len(a.Messages) > 0:
+		var lines []string
+		for _, m := range a.Messages {
+			name := m.Name
+			if name == "" {
+				name = m.ID
+			}
+			lines = append(lines, name+": "+m.text)
+		}
+		return strings.Join(lines, "\n")
 	case len(a.Vendors) > 0:
 		return strings.Join(a.Vendors, " / ")
 	case a.Service != "":
@@ -150,15 +212,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 	}
 
-	// One for each input: an address, or the 4 digits of a company or service.
+	// One for each input: an address, the 4 digits of a company or service, or
+	// the data of a broadcast.
 	type query struct {
 		addr             mac.Addr
 		company, service string
+		data             []message.Part
 	}
 	var queries []query
-	var companies, services bool
+	var companies, services, messages bool
 	if !update {
 		for _, in := range inputs {
+			if parts, ok := message.ParseInput(in); ok {
+				queries = append(queries, query{data: parts})
+				companies, services, messages = true, true, true
+				continue
+			}
 			if id, ok := mac.ParseCompany(in); ok {
 				queries = append(queries, query{company: id})
 				companies = true
@@ -184,7 +253,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 3
 	}
 	o.Offline, o.Force, o.NoCheck = offline, update, noCheck
-	o.Companies, o.Services = companies, services
+	o.Companies, o.Services, o.Messages = companies, services, messages
 	// "update" asks for the check, so it needs no notice. Errors go to stderr
 	// too, which keeps results clean for programs.
 	if !quiet && !update {
@@ -211,9 +280,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		if b := d.Version.Services; b != nil {
 			fmt.Fprintf(stdout, "%d Bluetooth services, updated %s\n", b.Count, b.Updated)
 		}
+		if b := d.Version.Messages; b != nil {
+			fmt.Fprintf(stdout, "%d Bluetooth messages, updated %s\n", b.Count, b.Updated)
+		}
 		return 0
 	}
-	if companies && d.Companies == nil || services && d.Services == nil {
+	if companies && d.Companies == nil || services && d.Services == nil || messages && d.Messages == nil {
 		if offline {
 			fmt.Fprintln(stderr, "macwho: no saved Bluetooth list; run once without --offline")
 		} else {
@@ -224,46 +296,67 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 
 	code := 0
 	for i, q := range queries {
-		var r db.Result
-		var service string
-		if q.company == "" && q.service == "" {
-			r = d.Index.Lookup(q.addr.Hex)
+		var out answer
+		var found bool
+		if q.data != nil {
+			out, found = broadcast(d, inputs[i], q.data)
 		} else {
-			e := d.Companies[q.company]
-			if q.service != "" {
-				e = d.Services[q.service]
-			}
-			switch e.Registry {
-			case "": // not listed
-			case db.Service, db.SDO: // named by what it does, not by who made it
-				r, service = db.Result{Prefix: "0x" + e.Prefix, Registry: e.Registry}, e.Name
-			default:
-				r = db.Result{Prefix: "0x" + e.Prefix, Registry: e.Registry, Vendors: []string{e.Name}}
-			}
+			out, found = maker(d, inputs[i], q.addr, q.company, q.service)
 		}
-		out := answer{Input: inputs[i], Prefix: r.Prefix, Registry: r.Registry, Service: service, Vendors: []string{}, Shared: []shared{}}
-		if len(r.Vendors) > 0 {
-			out.Vendor, out.Vendors = r.Vendors[0], r.Vendors
-		} else if service == "" {
-			if q.company == "" && q.service == "" {
-				// Only when unlisted: a few old registrations use these bits.
-				out.Group, out.Randomized = q.addr.Group(), q.addr.Randomized()
-			}
-			for _, e := range r.Shared {
-				out.Shared = append(out.Shared, shared{e.Prefix, e.Name})
-			}
+		if !found {
 			code = 1
 		}
 		switch {
 		case asJSON:
 			_ = json.NewEncoder(stdout).Encode(out)
 		case piped || len(queries) > 1:
-			fmt.Fprintf(stdout, "%s\t%s\n", out.Input, out.text())
+			text := out.text()
+			if len(out.Messages) > 0 {
+				text = strings.ReplaceAll(text, "\n", "; ") // one line for each input
+			}
+			fmt.Fprintf(stdout, "%s\t%s\n", out.Input, text)
 		default:
 			fmt.Fprintln(stdout, out.text())
 		}
 	}
 	return code
+}
+
+// maker answers for an address or, if one is given, a company or service.
+func maker(d *cache.Data, input string, addr mac.Addr, company, serviceID string) (answer, bool) {
+	var r db.Result
+	var service string
+	if company == "" && serviceID == "" {
+		r = d.Index.Lookup(addr.Hex)
+	} else {
+		e := d.Companies[company]
+		if serviceID != "" {
+			e = d.Services[serviceID]
+		}
+		switch e.Registry {
+		case "": // not listed
+		case db.Service, db.SDO: // named by what it does, not by who made it
+			r, service = db.Result{Prefix: "0x" + e.Prefix, Registry: e.Registry}, e.Name
+		default:
+			r = db.Result{Prefix: "0x" + e.Prefix, Registry: e.Registry, Vendors: []string{e.Name}}
+		}
+	}
+	out := answer{Input: input, Prefix: r.Prefix, Registry: r.Registry, Service: service, Vendors: []string{}, Shared: []shared{}}
+	if len(r.Vendors) > 0 {
+		out.Vendor, out.Vendors = r.Vendors[0], r.Vendors
+		return out, true
+	}
+	if service != "" {
+		return out, true
+	}
+	if company == "" && serviceID == "" {
+		// Only when unlisted: a few old registrations use these bits.
+		out.Group, out.Randomized = addr.Group(), addr.Randomized()
+	}
+	for _, e := range r.Shared {
+		out.Shared = append(out.Shared, shared{e.Prefix, e.Name})
+	}
+	return out, false
 }
 
 func main() {

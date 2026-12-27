@@ -263,6 +263,33 @@ func TestNames(t *testing.T) {
 	}
 }
 
+func TestMessages(t *testing.T) {
+	c, warnings, _ := withCompanies(t, &fake{rows: 100}, &fake{body: twoCompanies})
+	c.Messages = filepath.Join(t.TempDir(), "messages.tsv")
+	save := func(body string) { os.WriteFile(c.Messages, []byte(body), 0o644) }
+	const rule = "company\t004C\t12\tFF\tTag\t\treported\thttps://x\n"
+	save("# note\n" + rule)
+	run(t, c, true)
+	first := version(t, c)
+	if first.Messages == nil || first.Messages.Count != 1 {
+		t.Fatalf("%+v", first)
+	}
+	c.Now = c.Now.Add(24 * time.Hour)
+	save("# another note\n" + rule)
+	run(t, c, false)
+	save("junk\n")
+	run(t, c, false)
+	if v := version(t, c); *v.Messages != *first.Messages || *warnings != 1 {
+		t.Fatalf("%+v, %d warnings", v, *warnings)
+	}
+	os.Remove(filepath.Join(c.Dir, "bluetooth-messages.tsv.gz"))
+	save(rule)
+	run(t, c, true)
+	if _, err := os.Stat(filepath.Join(c.Dir, "bluetooth-messages.tsv.gz")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // flaky fails a number of times before it hands over to next.
 type flaky struct {
 	fails, status, calls int

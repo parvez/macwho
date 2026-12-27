@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"github.com/parvez/macwho/internal/message"
 )
 
 // Addr is a MAC address or a prefix of one: 6 to 12 uppercase hex digits.
@@ -95,15 +97,16 @@ func number(digits string) (string, bool) {
 // Find returns the MAC addresses in text such as the output of "arp -a", as
 // they were written. Inside a line only complete, separated addresses count, so
 // times, IP addresses and long numbers are left alone. A line with nothing else
-// on it can hold any form that Parse, ParseCompany or ParseService accepts, so a
-// list of those works too.
+// on it can hold any form that Parse, ParseCompany, ParseService or
+// message.ParseInput accepts, so a list of those works too.
 func Find(text string) []string {
 	var found []string
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
 		_, err := Parse(line)
 		_, company := ParseCompany(line)
-		if _, service := ParseService(line); company || service || err == nil {
+		_, data := message.ParseInput(line)
+		if _, service := ParseService(line); company || service || data || err == nil {
 			found = append(found, line)
 			continue
 		}
