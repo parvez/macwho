@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parse, parseCompany, parseService, parseMessage, messagesOf, buildRules, match, meaning, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
+import { parse, parseCompany, parseService, parseMessage, messagesOf, buildRules, match, meaning, buildFields, values, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
 
 const ix = buildIndex([
   '001122\tMA-L\tOther',
@@ -78,6 +78,14 @@ test('says what broadcasts mean, like the command', () => {
       return r ? meaning(r) : 'unknown';
     }));
     assert.equal(got.join('; '), want, input);
+  }
+});
+
+test('reads the values in broadcasts, like the command', () => {
+  const fields = buildFields(read('values.tsv').map(([kind, id, ...rest]) => [id, kind, ...rest].join('\t')).join('\n'));
+  for (const [input, want = ''] of read('values-examples.tsv')) {
+    const got = parseMessage(input).flatMap((p) => messagesOf(p).flatMap((d) => values(fields, p, d)));
+    assert.equal(got.map((v) => v.join(': ')).join('; '), want, input);
   }
 });
 

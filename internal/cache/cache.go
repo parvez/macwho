@@ -22,11 +22,14 @@ import (
 
 const (
 	every      = 24 * time.Hour
+	soon       = time.Hour
 	maxSize    = 100 << 20
 	dataF      = "vendors.tsv.gz"
 	companiesF = "bluetooth-companies.tsv.gz"
 	servicesF  = "bluetooth-services.tsv.gz"
 	messagesF  = "bluetooth-messages.tsv.gz"
+	valuesF    = "bluetooth-values.tsv.gz"
+	namesF     = "bluetooth-names.tsv.gz"
 	verF       = "version.json"
 	checkF     = "checked"
 )
@@ -41,6 +44,9 @@ type Options struct {
 	// These say that a Bluetooth list is needed, so go online if it was never
 	// saved, as after updating from a macwho that did not have it.
 	Companies, Services, Messages bool
+	// Details says that the lists of values and names would help. Without them
+	// it looks for new lists sooner, but not every time: they may not be there.
+	Details bool
 	// OnCheck, if set, runs just before going online.
 	OnCheck func()
 }
@@ -53,8 +59,12 @@ type Data struct {
 	Companies, Services map[string]db.Entry
 	// What Bluetooth broadcasts mean, or nil when that list is missing.
 	Messages []message.Rule
-	Version  db.Version
-	Stale    error
+	// The values in broadcasts, and names by registry and number. They may be
+	// missing.
+	Values  []message.Field
+	Names   map[string]map[string]string
+	Version db.Version
+	Stale   error
 }
 
 func parseVersion(raw []byte) (db.Version, error) {
@@ -95,6 +105,31 @@ func rules(entries []db.Entry) []message.Rule {
 	return out
 }
 
+func fields(entries []db.Entry) []message.Field {
+	out := []message.Field{}
+	for _, e := range entries {
+		if f, err := message.FieldFromEntry(e); err == nil {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// byRegistry joins the names of a number that has more than one meaning.
+func byRegistry(entries []db.Entry) map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for _, e := range entries {
+		if out[e.Registry] == nil {
+			out[e.Registry] = map[string]string{}
+		}
+		if other := out[e.Registry][e.Prefix]; other != "" {
+			e.Name = other + " or " + e.Name
+		}
+		out[e.Registry][e.Prefix] = e.Name
+	}
+	return out
+}
+
 // part is one of the Bluetooth lists: its file, its place in version.json and
 // how to keep its entries in Data.
 type part struct {
@@ -112,6 +147,10 @@ func (d *Data) parts() []part {
 			func(e []db.Entry) { d.Services = byNumber(e) }, func(from *Data) { d.Services = from.Services }},
 		{messagesF, &d.Version.Messages,
 			func(e []db.Entry) { d.Messages = rules(e) }, func(from *Data) { d.Messages = from.Messages }},
+		{valuesF, &d.Version.Values,
+			func(e []db.Entry) { d.Values = fields(e) }, func(from *Data) { d.Values = from.Values }},
+		{namesF, &d.Version.Names,
+			func(e []db.Entry) { d.Names = byRegistry(e) }, func(from *Data) { d.Names = from.Names }},
 	}
 }
 
@@ -189,14 +228,14 @@ func get(ctx context.Context, o Options, name string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(res.Body, maxSize))
 }
 
-func recent(o Options) bool {
+func recent(o Options, limit time.Duration) bool {
 	b, err := os.ReadFile(filepath.Join(o.Dir, checkF))
 	if err != nil {
 		return false
 	}
 	t, err := time.Parse(time.RFC3339, string(b))
 	// A time in the future means the clock moved, so check again.
-	return err == nil && !t.After(o.Now) && o.Now.Sub(t) < every
+	return err == nil && !t.After(o.Now) && o.Now.Sub(t) < limit
 }
 
 // refresh returns the current lists, saving those that are new.
@@ -272,7 +311,11 @@ func refresh(ctx context.Context, o Options, old *Data) (*Data, error) {
 func Load(ctx context.Context, o Options) (*Data, error) {
 	old := read(o.Dir)
 	missing := old != nil && (o.Companies && old.Companies == nil || o.Services && old.Services == nil || o.Messages && old.Messages == nil)
-	if o.Offline || (!o.Force && old != nil && !missing && (o.NoCheck || recent(o))) {
+	limit := every
+	if old != nil && o.Details && (old.Values == nil || old.Names == nil) {
+		limit = soon
+	}
+	if o.Offline || (!o.Force && old != nil && !missing && (o.NoCheck || recent(o, limit))) {
 		if old == nil {
 			return nil, errors.New("no saved list; run once without --offline")
 		}

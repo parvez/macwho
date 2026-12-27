@@ -31,7 +31,7 @@ const (
 	Service   = "Bluetooth service" // standard services, named by what they do
 	SDO       = "Bluetooth SDO"     // services of standards organizations
 
-	// These help to read what a device broadcasts. macwho only publishes them.
+	// These help to read what a device broadcasts.
 	Appearance = "Bluetooth appearance" // kinds of device
 	ADType     = "Bluetooth AD type"    // parts of a packet
 	URIScheme  = "Bluetooth URI scheme" // how a broadcast link starts
@@ -53,6 +53,7 @@ type Version struct {
 	Names     *List `json:"bluetooth_names,omitempty"`
 	// What broadcasts mean. See the message package.
 	Messages *List `json:"bluetooth_messages,omitempty"`
+	Values   *List `json:"bluetooth_values,omitempty"`
 }
 
 // List describes one of the Bluetooth files.

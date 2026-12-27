@@ -139,7 +139,7 @@
   <dt>A Bluetooth company or service</dt>
   <dd>Look up the IDs that apps such as nRF Connect show. <a href="#0x004C">0x004C</a>, <a href="#service:FD5A">service:FD5A</a></dd>
   <dt>A Bluetooth broadcast</dt>
-  <dd>Add the data to see what it means: an AirTag near its owner, AirPods, a HomeKit lock, a Tile, an exercise bike. <a href="#0x004C:12021003">0x004C:12021003</a></dd>
+  <dd>Add the data to see what it means: an AirTag near its owner and how full its battery is, AirPods, a HomeKit lock, a temperature sensor. <a href="#0x004C:12021003">0x004C:12021003</a></dd>
   <dt>A company</dt>
   <dd>See every block of addresses it registered. <a href="#Sonos">Sonos</a></dd>
 </dl>
@@ -186,7 +186,7 @@ sudo apt update &amp;&amp; sudo apt install macwho</pre><button type="button">Co
 <footer><p>macwho is free and open source. To share a result, copy the page's address. <a href="https://github.com/parvez/macwho/issues">Report a problem</a></p></footer>
 </div>
 <script type="module">
-import { parse, parseCompany, parseService, parseMessage, messagesOf, buildRules, match, meaning, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
+import { parse, parseCompany, parseService, parseMessage, messagesOf, buildRules, match, meaning, buildFields, values, flags, buildIndex, lookup, search, toHash, fromHash } from './lookup.js';
 
 const q = document.getElementById('q');
 const status = document.getElementById('status');
@@ -218,6 +218,7 @@ function show(message, entries = [], hex = '') {
     result.replaceChildren(...(hex ? [parts(e.prefix, hex)] : []), node('p', 'name', e.main ?? e.name));
     const by = [e.main && e.by, !hex && e.prefix].filter(Boolean).join(', ');
     if (by) result.append(node('p', 'by', by));
+    result.append(...(e.values ?? []).map((v) => node('p', 'by', v)));
     return;
   }
   const table = node('table', '', node('tbody', '', ...entries.map((e) => node('tr', '', node('td', '', e.prefix), node('td', '', e.name)))));
@@ -255,11 +256,12 @@ try {
     return build(await new Response(body).text());
   };
   // Addresses still work without the Bluetooth lists.
-  const [ix, bt, sv, rules] = await Promise.all([
+  const [ix, bt, sv, rules, fields] = await Promise.all([
     load('vendors.tsv.gz'),
     version.bluetooth ? load('bluetooth-companies.tsv.gz').catch(() => null) : null,
     version.bluetooth_services ? load('bluetooth-services.tsv.gz').catch(() => null) : null,
     version.bluetooth_messages ? load('bluetooth-messages.tsv.gz', buildRules).catch(() => null) : null,
+    version.bluetooth_values ? load('bluetooth-values.tsv.gz', buildFields).catch(() => []) : [],
   ]);
   const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
   const day = (list) => new Date(list.updated).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
@@ -280,7 +282,8 @@ try {
     return messagesOf(part).map((data) => {
       const r = match(rules, part, data);
       const text = r ? meaning(r) : service && e && !byCompany(e) ? 'standard service' : data.length ? 'unknown message' : 'no data';
-      return { prefix, name: e ? `${e.name}: ${text}` : text, main: text, by: e?.name };
+      const found = values(fields, part, data).map(([name, value]) => `${name}: ${value}`);
+      return { prefix, name: [e ? `${e.name}: ${text}` : text, ...found].join('. '), main: text, by: e?.name, values: found };
     });
   };
 

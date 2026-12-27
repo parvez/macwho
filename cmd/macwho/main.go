@@ -60,6 +60,8 @@ type answer struct {
 	Shared     []shared `json:"shared"`
 	// Only for the data of a broadcast.
 	Messages []meaning `json:"messages,omitempty"`
+	// Only for packet: every part of the packet.
+	Packet []message.PacketPart `json:"packet,omitempty"`
 }
 
 // meaning is what one message in a broadcast says.
@@ -73,7 +75,9 @@ type meaning struct {
 	Status     string `json:"status"`
 	Confidence string `json:"confidence"`
 	Source     string `json:"source"`
-	text       string
+	// What the message measures or contains, such as a battery level.
+	Values []message.Value `json:"values,omitempty"`
+	text   string
 }
 
 // broadcast explains each part of a broadcast, and reports whether it knew any
@@ -101,12 +105,20 @@ func broadcast(d *cache.Data, input string, parts []message.Part) (answer, bool)
 			} else if len(data) == 0 {
 				m.text = "no data"
 			}
+			if m.Values = message.Values(d.Values, p.Kind, p.ID, data); len(m.Values) > 0 {
+				var all []string
+				for _, v := range m.Values {
+					all = append(all, v.Name+": "+v.Value)
+				}
+				m.text += " [" + strings.Join(all, ", ") + "]"
+			}
 			out.Messages = append(out.Messages, m)
 		}
 	}
 	if len(out.Vendors) > 0 {
 		out.Vendor = out.Vendors[0]
 	}
+	out.Packet = message.Packet(input, message.Names{Companies: d.Companies, Services: d.Services, Others: d.Names})
 	return out, known
 }
 
@@ -254,7 +266,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 3
 	}
 	o.Offline, o.Force, o.NoCheck = offline, update, noCheck
-	o.Companies, o.Services, o.Messages = companies, services, messages
+	o.Companies, o.Services, o.Messages, o.Details = companies, services, messages, messages
 	// "update" asks for the check, so it needs no notice. Errors go to stderr
 	// too, which keeps results clean for programs.
 	if !quiet && !update {
@@ -283,6 +295,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		}
 		if b := d.Version.Messages; b != nil {
 			fmt.Fprintf(stdout, "%d Bluetooth messages, updated %s\n", b.Count, b.Updated)
+		}
+		if b := d.Version.Values; b != nil {
+			fmt.Fprintf(stdout, "%d Bluetooth values, updated %s\n", b.Count, b.Updated)
 		}
 		return 0
 	}

@@ -182,6 +182,9 @@ func TestBroadcast(t *testing.T) {
 	v.Messages = save("bluetooth-messages.tsv.gz",
 		db.Entry{Prefix: "004C", Registry: "company", Name: "1202\tFFFF\tAirTag\tFind My\tOwner nearby\tconfirmed\thttps://x"},
 		db.Entry{Prefix: "FEED", Registry: "service", Name: "02\tFF\tTile\t\t\treported\thttps://x"})
+	v.Values = save("bluetooth-values.tsv.gz",
+		db.Entry{Prefix: "FEED", Registry: "service", Name: "0201\tFFFF\tBattery\t2\t1\tnumber\t1\t%\t\thttps://x"})
+	v.Names = save("bluetooth-names.tsv.gz", db.Entry{Prefix: "0016", Registry: db.ADType, Name: "Service Data"})
 	raw, _ = json.Marshal(v)
 	os.WriteFile(filepath.Join(dir, "version.json"), raw, 0o644)
 
@@ -191,6 +194,11 @@ func TestBroadcast(t *testing.T) {
 		code int
 		out  string
 	}{
+		{[]string{"service:FEED:020132"}, "", 0, "Tile, Inc.: Tile (likely) [Battery: 50%]\n"},
+		{[]string{"--json", "packet:0616EDFE020132"}, "", 0,
+			`{"input":"packet:0616EDFE020132","prefix":"","registry":"","vendor":"Tile, Inc.","vendors":["Tile, Inc."],"randomized":false,"group":false,"shared":[],` +
+				`"messages":[{"id":"service:FEED","registry":"Bluetooth member","name":"Tile, Inc.","data":"020132","type":"Tile","message":"","status":"","confidence":"reported","source":"https://x","values":[{"name":"Battery","value":"50%"}]}],` +
+				`"packet":[{"type":"0x16","name":"Service Data","value":"Tile, Inc. (FEED): 020132"}]}` + "\n"},
 		{[]string{"0x004C:12021003"}, "", 0, "Apple, Inc.: AirTag, Owner nearby\n"},
 		{[]string{"0x004C:0100"}, "", 1, "Apple, Inc.: unknown message\n"},
 		{[]string{"0x1234:0100"}, "", 1, "0x1234: unknown message\n"},

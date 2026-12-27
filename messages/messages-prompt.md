@@ -7,6 +7,9 @@ nearby". The macwho website, command line and my Home Assistant card use it.
 FILES, all in the messages folder
    messages.tsv         the list
    examples.tsv         broadcasts and the answer each one must give
+   values.tsv           how to read the values in messages, such as a battery
+                        level or a temperature
+   values-examples.tsv  broadcasts and the values each one must give
    NOTICE               credits and license texts
    messages-prompt.md   this prompt
 macwho's code is in internal/message (Go) and web/lookup.js (website).
@@ -53,7 +56,11 @@ SOURCES TO CHECK (open each one, don't answer from memory)
 13. Matter setup message (Apache 2.0) and BTHome:
    https://github.com/project-chip/connectedhomeip/blob/master/src/ble/CHIPBleServiceData.h
    https://bthome.io/format/
-14. Search for new trackers or formats from Apple, Samsung, Google, Microsoft,
+14. For values.tsv: AirGuard's AppleFindMy.kt (battery level), reelyActive's
+   apple.js (iBeacon), Google's Eddystone files, and https://bthome.io/format/.
+   Compare the lengths and factors of BTHome with Home Assistant's library (MIT):
+   https://github.com/Bluetooth-Devices/bthome-ble/blob/main/src/bthome_ble/const.py
+15. Search for new trackers or formats from Apple, Samsung, Google, Microsoft,
    Tile, Chipolo, Pebblebee and Amazon since the list was last changed.
 
 ONLY FOR DOUBLE-CHECKING, NEVER COPY (GPL or a license that doesn't fit)
@@ -86,6 +93,27 @@ confirmed, <link>
 Apple puts several messages in one broadcast. macwho splits them first, so a
 rule for 004C always starts at the type byte of one message.
 
+FORMAT OF values.tsv, one value per line, separated by tabs
+   kind, id, value, mask   as above, for the messages that have this value.
+               Every line that fits is used, not only the most exact one.
+               kind bthome is one of BTHome's readings: the id is its object ID,
+               and value, mask and start are empty
+   name        what it is, such as Battery
+   start       the byte where it starts. The first is 0
+   length      how many bytes. 0 = up to the end or, in a reading, the first
+               byte is the length
+   format      number, signed, duration (seconds): lowest byte first, or with
+               -be highest byte first. fixed (the text in words), hex, uuid,
+               text, time, version, steps, command, eddystone-link, bthome
+   factor      what to multiply a number with. The result gets as many decimals
+               as the factor, or as many as the number after a colon
+   unit        such as V. May be empty
+   words       texts for numbers, as in 0=Closed|1=Open. An empty text means
+               that there is no value: 0=
+   source      the link it comes from
+A new format needs code in internal/message/value.go and web/lookup.js, and a new
+release. Older versions skip lines with a format that they don't know.
+
 RULES
 - Every rule needs a source that you opened. No guesses.
 - documented = the maker published it. confirmed = two independent sources
@@ -99,12 +127,12 @@ RULES
 - Note limits. For example, newer Chipolo trackers don't say if the owner is
   nearby, so leave the status empty for them.
 - Write the names in your own plain words. Don't copy text from the sources.
-- Don't include rules that need calculations, such as BTHome temperatures.
+- Rules that need calculations, such as BTHome temperatures, go in values.tsv.
 - NOTICE credits every project that rules are built from, with its license text.
   Add new ones.
 
 CHECK
-- examples.tsv must pass. Its lines marked "real" came from real devices, so
+- examples.tsv and values-examples.tsv must pass. Its lines marked "real" came from real devices, so
   never change their answers to make a new rule fit.
 - Add an example for each new kind of rule, and new real packets that I give you.
 - No two rules may give different answers for the same message, unless one is

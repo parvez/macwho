@@ -58,8 +58,10 @@ type Config struct {
 	Companies, Services, Names []Source
 	// Messages is the file that says what broadcasts mean. Empty leaves it out.
 	Messages string
-	Client   *http.Client
-	Now      time.Time
+	// Values is the file that says how to read the values in them.
+	Values string
+	Client *http.Client
+	Now    time.Time
 	// Warn is told why a Bluetooth list could not be updated.
 	Warn func(error)
 }
@@ -70,6 +72,7 @@ const (
 	servicesF  = "bluetooth-services.tsv.gz"
 	namesF     = "bluetooth-names.tsv.gz"
 	messagesF  = "bluetooth-messages.tsv.gz"
+	valuesF    = "bluetooth-values.tsv.gz"
 	versionF   = "version.json"
 )
 
@@ -226,28 +229,42 @@ func bluetooth(ctx context.Context, c Config, file string, sources []Source, pre
 	return &db.List{Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum}, data, nil
 }
 
-// messages makes the published copy of c.Messages, or nothing if it is the same
-// as the one there.
-func messages(c Config, prev *db.List) (*db.List, []byte, error) {
-	f, err := os.Open(c.Messages)
+// parseMessages and parseValues check a file of this repo and return the lines
+// to publish.
+func parseMessages(r io.Reader) (out []db.Entry, err error) {
+	rules, err := message.Parse(r)
+	for _, rule := range rules {
+		out = append(out, rule.Entry())
+	}
+	return out, err
+}
+
+func parseValues(r io.Reader) (out []db.Entry, err error) {
+	fields, err := message.ParseFields(r)
+	for _, f := range fields {
+		out = append(out, f.Entry())
+	}
+	return out, err
+}
+
+// local makes the published copy of a file of this repo, or nothing if it is the
+// same as the one there.
+func local(c Config, path, file string, parse func(io.Reader) ([]db.Entry, error), prev *db.List) (*db.List, []byte, error) {
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, nil, err
 	}
 	defer f.Close()
-	rules, err := message.Parse(f)
+	all, err := parse(f)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", c.Messages, err)
-	}
-	var all []db.Entry
-	for _, r := range rules {
-		all = append(all, r.Entry())
+		return nil, nil, fmt.Errorf("%s: %w", path, err)
 	}
 	data, sum, err := encode(all)
 	if err != nil {
 		return nil, nil, err
 	}
 	if prev != nil && prev.SHA256 == sum {
-		if old, err := os.ReadFile(filepath.Join(c.Dir, messagesF)); err == nil && bytes.Equal(old, data) {
+		if old, err := os.ReadFile(filepath.Join(c.Dir, file)); err == nil && bytes.Equal(old, data) {
 			return prev, nil, nil
 		}
 	}
@@ -270,7 +287,7 @@ func addresses(ctx context.Context, c Config, prev db.Version, old map[string][]
 	if err != nil || sum == prev.SHA256 {
 		return prev, nil, err
 	}
-	return db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth, Services: prev.Services, Names: prev.Names, Messages: prev.Messages}, data, nil
+	return db.Version{Format: db.Format, Updated: c.Now.UTC().Format(time.RFC3339), Count: distinct(all), SHA256: sum, Sources: sources, Bluetooth: prev.Bluetooth, Services: prev.Services, Names: prev.Names, Messages: prev.Messages, Values: prev.Values}, data, nil
 }
 
 // Run updates the files in c.Dir and reports whether the data changed. A
@@ -306,14 +323,21 @@ func Run(ctx context.Context, c Config) (bool, error) {
 			files[l.file] = data
 		}
 	}
-	if c.Messages != "" {
-		list, data, err := messages(c, v.Messages)
+	for _, l := range []struct {
+		path, file string
+		parse      func(io.Reader) ([]db.Entry, error)
+		list       **db.List
+	}{{c.Messages, messagesF, parseMessages, &v.Messages}, {c.Values, valuesF, parseValues, &v.Values}} {
+		if l.path == "" {
+			continue
+		}
+		list, data, err := local(c, l.path, l.file, l.parse, *l.list)
 		switch {
 		case err != nil && c.Warn != nil:
 			c.Warn(err)
 		case data != nil:
-			v.Messages = list
-			files[messagesF] = data
+			*l.list = list
+			files[l.file] = data
 		}
 	}
 	if len(files) == 0 {

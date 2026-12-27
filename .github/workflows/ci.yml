@@ -57,3 +57,4 @@ jobs:
       - run: test -s "$RUNNER_TEMP/data/bluetooth-services.tsv.gz"
       - run: test -s "$RUNNER_TEMP/data/bluetooth-names.tsv.gz"
       - run: test -s "$RUNNER_TEMP/data/bluetooth-messages.tsv.gz"
+      - run: test -s "$RUNNER_TEMP/data/bluetooth-values.tsv.gz"

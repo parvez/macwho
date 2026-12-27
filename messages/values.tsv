@@ -1,0 +1,138 @@
+# The values in Bluetooth broadcasts, such as a battery level or a temperature.
+# One value per line, separated by tabs:
+# kind, id, value, mask, name, start, length, format, factor, unit, words, source
+# messages-prompt.md explains the columns and how to update this list.
+
+# Apple Find My: the highest two bits of the third byte are the battery level. Phones and computers (kind 0) always say "full", so they are left out.
+company	004C	120010	FF00F0	Battery			fixed			Full	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	120050	FF00F0	Battery			fixed			Medium	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	120090	FF00F0	Battery			fixed			Low	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	1200D0	FF00F0	Battery			fixed			Very low	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	120020	FF00F0	Battery			fixed			Full	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	120060	FF00F0	Battery			fixed			Medium	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	1200A0	FF00F0	Battery			fixed			Low	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	1200E0	FF00F0	Battery			fixed			Very low	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	120030	FF00F0	Battery			fixed			Full	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	120070	FF00F0	Battery			fixed			Medium	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	1200B0	FF00F0	Battery			fixed			Low	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+company	004C	1200F0	FF00F0	Battery			fixed			Very low	https://github.com/seemoo-lab/AirGuard/blob/main/app/src/main/java/de/seemoo/at_tracking_detection/database/models/device/types/AppleFindMy.kt
+
+# iBeacon
+company	004C	0215	FFFF	Beacon ID	2	16	uuid				https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	0215	FFFF	Major number	18	2	number-be	1			https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	0215	FFFF	Minor number	20	2	number-be	1			https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+company	004C	0215	FFFF	Signal at 1 meter	22	1	signed	1	dBm		https://github.com/reelyactive/advlib-ble-manufacturers/blob/master/lib/apple.js
+
+# Eddystone. A battery of 0 and a temperature of 0x8000 mean that the beacon doesn't measure it.
+service	FEAA	00	FF	Namespace	2	10	hex				https://github.com/google/eddystone/blob/master/eddystone-uid/README.md
+service	FEAA	00	FF	Instance	12	6	hex				https://github.com/google/eddystone/blob/master/eddystone-uid/README.md
+service	FEAA	00	FF	Signal at 0 meters	1	1	signed	1	dBm		https://github.com/google/eddystone/blob/master/eddystone-uid/README.md
+service	FEAA	10	FF	Link	2	0	eddystone-link				https://github.com/google/eddystone/blob/master/eddystone-url/README.md
+service	FEAA	10	FF	Signal at 0 meters	1	1	signed	1	dBm		https://github.com/google/eddystone/blob/master/eddystone-url/README.md
+service	FEAA	2000	FFFF	Battery	2	2	number-be	0.001	V	0=	https://github.com/google/eddystone/blob/master/eddystone-tlm/tlm-plain.md
+service	FEAA	2000	FFFF	Temperature	4	2	signed-be	0.00390625:1	°C	32768=	https://github.com/google/eddystone/blob/master/eddystone-tlm/tlm-plain.md
+service	FEAA	2000	FFFF	Packets sent	6	4	number-be	1			https://github.com/google/eddystone/blob/master/eddystone-tlm/tlm-plain.md
+service	FEAA	2000	FFFF	Running for	10	4	duration-be	0.1			https://github.com/google/eddystone/blob/master/eddystone-tlm/tlm-plain.md
+
+# BTHome: readings follow the first byte, or the address that some devices repeat after it (bthome-ble reads it that way)
+service	FCD2	40	E3		1	0	bthome				https://bthome.io/format/
+service	FCD2	42	E3		7	0	bthome				https://github.com/Bluetooth-Devices/bthome-ble/blob/main/src/bthome_ble/parser.py
+
+# BTHome: the kinds of reading. The id is the object ID.
+bthome	0000			Packet number		1	number	1			https://bthome.io/format/
+bthome	0001			Battery		1	number	1	%		https://bthome.io/format/
+bthome	0002			Temperature		2	signed	0.01	°C		https://bthome.io/format/
+bthome	0003			Humidity		2	number	0.01	%		https://bthome.io/format/
+bthome	0004			Pressure		3	number	0.01	mbar		https://bthome.io/format/
+bthome	0005			Light		3	number	0.01	lx		https://bthome.io/format/
+bthome	0006			Weight		2	number	0.01	kg		https://bthome.io/format/
+bthome	0007			Weight		2	number	0.01	lb		https://bthome.io/format/
+bthome	0008			Dew point		2	signed	0.01	°C		https://bthome.io/format/
+bthome	0009			Count		1	number	1			https://bthome.io/format/
+bthome	000A			Energy		3	number	0.001	kWh		https://bthome.io/format/
+bthome	000B			Power		3	number	0.01	W		https://bthome.io/format/
+bthome	000C			Voltage		2	number	0.001	V		https://bthome.io/format/
+bthome	000D			PM2.5		2	number	1	µg/m³		https://bthome.io/format/
+bthome	000E			PM10		2	number	1	µg/m³		https://bthome.io/format/
+bthome	000F			State		1	number	1		0=Off|1=On	https://bthome.io/format/
+bthome	0010			Power supply		1	number	1		0=Off|1=On	https://bthome.io/format/
+bthome	0011			Opening		1	number	1		0=Closed|1=Open	https://bthome.io/format/
+bthome	0012			CO2		2	number	1	ppm		https://bthome.io/format/
+bthome	0013			Air pollutants (VOC)		2	number	1	µg/m³		https://bthome.io/format/
+bthome	0014			Moisture		2	number	0.01	%		https://bthome.io/format/
+bthome	0015			Battery state		1	number	1		0=Normal|1=Low	https://bthome.io/format/
+bthome	0016			Battery charging		1	number	1		0=Not charging|1=Charging	https://bthome.io/format/
+bthome	0017			Carbon monoxide		1	number	1		0=Clear|1=Detected	https://bthome.io/format/
+bthome	0018			Cold		1	number	1		0=Normal|1=Cold	https://bthome.io/format/
+bthome	0019			Connectivity		1	number	1		0=Disconnected|1=Connected	https://bthome.io/format/
+bthome	001A			Door		1	number	1		0=Closed|1=Open	https://bthome.io/format/
+bthome	001B			Garage door		1	number	1		0=Closed|1=Open	https://bthome.io/format/
+bthome	001C			Gas detector		1	number	1		0=Clear|1=Detected	https://bthome.io/format/
+bthome	001D			Heat		1	number	1		0=Normal|1=Hot	https://bthome.io/format/
+bthome	001E			Light detected		1	number	1		0=No|1=Yes	https://bthome.io/format/
+bthome	001F			Lock		1	number	1		0=Locked|1=Unlocked	https://bthome.io/format/
+bthome	0020			Moisture detector		1	number	1		0=Dry|1=Wet	https://bthome.io/format/
+bthome	0021			Motion		1	number	1		0=Clear|1=Detected	https://bthome.io/format/
+bthome	0022			Moving		1	number	1		0=Not moving|1=Moving	https://bthome.io/format/
+bthome	0023			Occupancy		1	number	1		0=Clear|1=Detected	https://bthome.io/format/
+bthome	0024			Plug		1	number	1		0=Unplugged|1=Plugged in	https://bthome.io/format/
+bthome	0025			Presence		1	number	1		0=Away|1=Home	https://bthome.io/format/
+bthome	0026			Problem		1	number	1		0=OK|1=Problem	https://bthome.io/format/
+bthome	0027			Running		1	number	1		0=Not running|1=Running	https://bthome.io/format/
+bthome	0028			Safety		1	number	1		0=Unsafe|1=Safe	https://bthome.io/format/
+bthome	0029			Smoke		1	number	1		0=Clear|1=Detected	https://bthome.io/format/
+bthome	002A			Sound		1	number	1		0=Clear|1=Detected	https://bthome.io/format/
+bthome	002B			Tamper		1	number	1		0=Off|1=On	https://bthome.io/format/
+bthome	002C			Vibration		1	number	1		0=Clear|1=Detected	https://bthome.io/format/
+bthome	002D			Window		1	number	1		0=Closed|1=Open	https://bthome.io/format/
+bthome	002E			Humidity		1	number	1	%		https://bthome.io/format/
+bthome	002F			Moisture		1	number	1	%		https://bthome.io/format/
+bthome	003A			Button		1	number	1		0=|1=Press|2=Double press|3=Triple press|4=Long press|5=Long double press|6=Long triple press|128=Held|129=Released	https://bthome.io/format/
+bthome	003B			Command		0	command			0=Off|1=On|2=Toggle|3=Step up|4=Step down	https://bthome.io/format/
+bthome	003C			Dimmer		2	steps			0=|1=Turned left|2=Turned right	https://bthome.io/format/
+bthome	003D			Count		2	number	1			https://bthome.io/format/
+bthome	003E			Count		4	number	1			https://bthome.io/format/
+bthome	003F			Rotation		2	signed	0.1	°		https://bthome.io/format/
+bthome	0040			Distance		2	number	1	mm		https://bthome.io/format/
+bthome	0041			Distance		2	number	0.1	m		https://bthome.io/format/
+bthome	0042			Duration		3	number	0.001	s		https://bthome.io/format/
+bthome	0043			Current		2	number	0.001	A		https://bthome.io/format/
+bthome	0044			Speed		2	number	0.01	m/s		https://bthome.io/format/
+bthome	0045			Temperature		2	signed	0.1	°C		https://bthome.io/format/
+bthome	0046			UV index		1	number	0.1			https://bthome.io/format/
+bthome	0047			Volume		2	number	0.1	L		https://bthome.io/format/
+bthome	0048			Volume		2	number	1	mL		https://bthome.io/format/
+bthome	0049			Water flow		2	number	0.001	m³/h		https://bthome.io/format/
+bthome	004A			Voltage		2	number	0.1	V		https://bthome.io/format/
+bthome	004B			Gas		3	number	0.001	m³		https://bthome.io/format/
+bthome	004C			Gas		4	number	0.001	m³		https://bthome.io/format/
+bthome	004D			Energy		4	number	0.001	kWh		https://bthome.io/format/
+bthome	004E			Volume		4	number	0.001	L		https://bthome.io/format/
+bthome	004F			Water		4	number	0.001	L		https://bthome.io/format/
+bthome	0050			Time		4	time				https://bthome.io/format/
+bthome	0051			Acceleration		2	number	0.001	m/s²		https://bthome.io/format/
+bthome	0052			Gyroscope		2	number	0.001	°/s		https://bthome.io/format/
+bthome	0053			Text		0	text				https://bthome.io/format/
+bthome	0054			Raw		0	hex				https://bthome.io/format/
+bthome	0055			Volume storage		4	number	0.001	L		https://bthome.io/format/
+bthome	0056			Conductivity		2	number	1	µS/cm		https://bthome.io/format/
+bthome	0057			Temperature		1	signed	1	°C		https://bthome.io/format/
+bthome	0058			Temperature		1	signed	0.35	°C		https://bthome.io/format/
+bthome	0059			Count		1	signed	1			https://bthome.io/format/
+bthome	005A			Count		2	signed	1			https://bthome.io/format/
+bthome	005B			Count		4	signed	1			https://bthome.io/format/
+bthome	005C			Power		4	signed	0.01	W		https://bthome.io/format/
+bthome	005D			Current		2	signed	0.001	A		https://bthome.io/format/
+bthome	005E			Direction		2	number	0.01	°		https://bthome.io/format/
+bthome	005F			Precipitation		2	number	0.1	mm		https://bthome.io/format/
+bthome	0060			Channel		1	number	1			https://bthome.io/format/
+bthome	0061			Rotational speed		2	number	1	rpm		https://bthome.io/format/
+bthome	0062			Speed		4	signed	0.000001	m/s		https://bthome.io/format/
+bthome	0063			Acceleration		4	signed	0.000001	m/s²		https://bthome.io/format/
+bthome	0064			Light level		1	number	1			https://bthome.io/format/
+bthome	0065			Settings revision		1	number	1			https://bthome.io/format/
+bthome	0066			Frequency		2	number	0.01	Hz		https://bthome.io/format/
+bthome	0067			Progress		1	number	1	%		https://bthome.io/format/
+bthome	00F0			Device type		2	number	1			https://bthome.io/format/
+bthome	00F1			Firmware		4	version				https://bthome.io/format/
+bthome	00F2			Firmware		3	version				https://bthome.io/format/

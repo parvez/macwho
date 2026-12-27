@@ -104,9 +104,20 @@ Tile, Inc.: Tile
 
 For a whole raw packet, use `packet:`, as in `macwho packet:07FF4C0012021003`. It prints a line for each message in the packet, and `--json` lists them in `messages`, with the device type, the name of the message and the status apart. The status is what a message says about the device right now, so many have none.
 
+Some also send values, such as a battery level or a temperature. They are in square brackets, and with `--json` in `values`:
+
+```
+$ macwho 0x004C:12196112701553c63bc15b7909c0015cb2282e5c00a1abb5a100d9
+Apple, Inc.: Find My accessory, Away from its owner (likely) [Battery: Medium]
+$ macwho service:FCD2:4002CA0903BF13
+Allterco Robotics ltd: BTHome device, BTHome [Temperature: 25.06 °C, Humidity: 50.55%]
+```
+
+It reads the battery level of AirTags and other Find My accessories, [BTHome](https://bthome.io) sensors that aren't encrypted, iBeacons and Eddystone beacons. For a whole packet, `--json` also has every part of it in `packet`, with the Bluetooth SIG's name for it.
+
 "Owner nearby" and "Away from its owner" are about the owner's phone, not about you. "(likely)" means that only one source says so. Anyone can send a fake broadcast, so don't rely on this for safety.
 
-The rules are in [messages/messages.tsv](messages/messages.tsv), each with its source. [messages/messages-prompt.md](messages/messages-prompt.md) is the prompt for updating them with an AI assistant.
+The rules are in [messages/messages.tsv](messages/messages.tsv) and [messages/values.tsv](messages/values.tsv), each with its source. [messages/messages-prompt.md](messages/messages-prompt.md) is the prompt for updating them with an AI assistant.
 
 ## Link to a result
 
