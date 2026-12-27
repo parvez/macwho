@@ -1,6 +1,8 @@
 name: Review messages
 # Opens an issue as a reminder to check the list of Bluetooth messages.
 on:
+  schedule:
+    - cron: "23 16 5 1,7 *"
   workflow_dispatch:
 permissions: {}
 concurrency:
