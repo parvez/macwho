@@ -1,0 +1,36 @@
+name: Review messages
+# Opens an issue as a reminder to check the list of Bluetooth messages.
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: review-messages
+  cancel-in-progress: false
+jobs:
+  remind:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open an issue, unless one is still open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: Check the list of Bluetooth messages
+        run: |
+          open=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '.[] | select(.title == env.TITLE) | .number')
+          if [ -n "$open" ]; then
+            echo "Still open: #$open"
+            exit 0
+          fi
+          cat >body.md <<EOF
+          It has been about 6 months, so new trackers or message formats may be missing from \`messages/messages.tsv\`.
+
+          1. Copy the prompt: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/main/messages/messages-prompt.md
+          2. Give it to an AI assistant that can open web pages and this repository.
+          3. If something changed, it opens a pull request. Review and merge it.
+          4. Close this issue. The next reminder is not opened while this one is open.
+          EOF
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$TITLE" -F body=@body.md \
+            -f "assignees[]=$GITHUB_REPOSITORY_OWNER" --jq .html_url
