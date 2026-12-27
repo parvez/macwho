@@ -109,3 +109,53 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+  # One failed run is no problem, because the next one tries again. Open an issue
+  # when many in a row failed, and close it when a sync works.
+  alert:
+    needs: [check, sync, deploy]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true # a problem here must not make a good sync count as failed
+    permissions:
+      actions: read
+      issues: write
+    steps:
+      - name: Open or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          TITLE: The sync keeps failing
+          LIMIT: 6 # 2 days at 3 runs a day
+        run: |
+          issues="repos/$GITHUB_REPOSITORY/issues"
+          open=$(gh api "$issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq 'map(select(.title == env.TITLE))[0].number // empty')
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "$FAILED" = false ]; then
+            if [ -n "$open" ]; then
+              gh api "$issues/$open/comments" -f body="The sync works again: $run" --silent
+              gh api -X PATCH "$issues/$open" -f state=closed --silent
+            fi
+            exit 0
+          fi
+          # This run, and the ones before it back to the last that worked.
+          before=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/sync.yml/runs?branch=main&status=completed&per_page=50" \
+            --jq '[.workflow_runs[] | select((.id | tostring) != env.GITHUB_RUN_ID) | .conclusion
+              | select(. != "cancelled" and . != "skipped")] | index("success") // length')
+          count=$((before + 1))
+          echo "Failed runs in a row: $count"
+          if [ "$count" -lt "$LIMIT" ] || [ -n "$open" ]; then
+            exit 0
+          fi
+          cat >body.md <<EOF
+          The last $count runs of the sync failed, so the lists of MAC addresses and Bluetooth IDs are no longer updated. Lookups still work with the last lists.
+
+          - Newest failed run: $run
+          - All runs: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/workflows/sync.yml
+
+          Open the failed run and look for the step with a red cross. If a server did not answer, use "Re-run failed jobs". If a list changed its format, the code needs a fix.
+
+          This issue closes by itself when a sync works.
+          EOF
+          gh api "$issues" -f title="$TITLE" -F body=@body.md \
+            -f "assignees[]=$GITHUB_REPOSITORY_OWNER" --jq .html_url
