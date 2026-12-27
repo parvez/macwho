@@ -38,6 +38,8 @@ type Options struct {
 	// Companies says that the Bluetooth list is needed, so go online if it was
 	// never saved, as after updating from a macwho that did not have it.
 	Companies bool
+	// SIGURL is where to get the Bluetooth SIG's own list, or empty not to.
+	SIGURL string
 	// OnCheck, if set, runs just before going online.
 	OnCheck func()
 }
@@ -48,8 +50,12 @@ type Data struct {
 	// Companies has the names by Bluetooth company ID (4 uppercase hex digits).
 	// It is nil when that list is missing.
 	Companies map[string]string
-	Version   db.Version
-	Stale     error
+	// SIGCount is how many of them the Bluetooth SIG's own list has, and
+	// SIGProblem why that list could not be refreshed or saved.
+	SIGCount   int
+	SIGProblem error
+	Version    db.Version
+	Stale      error
 }
 
 func parseVersion(raw []byte) (db.Version, error) {
@@ -127,7 +133,10 @@ func write(dir, name string, body []byte) error {
 }
 
 func get(ctx context.Context, o Options, name string) ([]byte, error) {
-	url := strings.TrimRight(o.BaseURL, "/") + "/" + name
+	return getURL(ctx, o, strings.TrimRight(o.BaseURL, "/")+"/"+name)
+}
+
+func getURL(ctx context.Context, o Options, url string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, err
@@ -145,8 +154,8 @@ func get(ctx context.Context, o Options, name string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(res.Body, maxSize))
 }
 
-func recent(o Options) bool {
-	b, err := os.ReadFile(filepath.Join(o.Dir, checkF))
+func recent(o Options, stamp string) bool {
+	b, err := os.ReadFile(filepath.Join(o.Dir, stamp))
 	if err != nil {
 		return false
 	}
@@ -217,17 +226,31 @@ func refresh(ctx context.Context, o Options, old *Data) (*Data, error) {
 
 // Load returns the lists, checking for newer ones at most once a day.
 func Load(ctx context.Context, o Options) (*Data, error) {
+	told := false
+	notice := func() {
+		if !told && o.OnCheck != nil {
+			o.OnCheck()
+		}
+		told = true
+	}
+	d, err := loadPublished(ctx, o, notice)
+	if err != nil {
+		return nil, err
+	}
+	addSIG(ctx, o, d, notice)
+	return d, nil
+}
+
+func loadPublished(ctx context.Context, o Options, notice func()) (*Data, error) {
 	old := read(o.Dir)
 	missing := o.Companies && old != nil && old.Companies == nil
-	if o.Offline || (!o.Force && old != nil && !missing && (o.NoCheck || recent(o))) {
+	if o.Offline || (!o.Force && old != nil && !missing && (o.NoCheck || recent(o, checkF))) {
 		if old == nil {
 			return nil, errors.New("no saved list; run once without --offline")
 		}
 		return old, nil
 	}
-	if o.OnCheck != nil {
-		o.OnCheck()
-	}
+	notice()
 	d, err := refresh(ctx, o, old)
 	// Best effort: without it the only cost is checking again next time.
 	_ = write(o.Dir, checkF, []byte(o.Now.UTC().Format(time.RFC3339)))

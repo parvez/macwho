@@ -7,7 +7,7 @@ Find out which company made a network device from its MAC address, or a Bluetoot
 - **Web page:** <https://parvez.github.io/macwho/>
 - **Command line:** `macwho 08:EA:40:12:34:56`, or `arp -a | macwho` for the devices your computer has seen
 
-The list comes from IEEE's four public registries (MA-L, MA-M, MA-S and IAB) and is checked once a day. Bluetooth company IDs come from [Nordic Semiconductor's list](https://github.com/NordicSemiconductor/bluetooth-numbers-database).
+The list comes from IEEE's four public registries (MA-L, MA-M, MA-S and IAB) and is checked once a day. Bluetooth company IDs come from [Nordic Semiconductor's list](https://github.com/NordicSemiconductor/bluetooth-numbers-database). The command also gets them [straight from the Bluetooth SIG](https://bitbucket.org/bluetooth-SIG/public), which assigns them.
 
 ## Install
 
@@ -76,12 +76,15 @@ Some 6-digit prefixes are shared by several companies. `macwho` then lists them 
 |---|---|
 | `MACWHO_CACHE` | Where the list is saved. Set it for services with no home folder. |
 | `MACWHO_URL` | Where the list comes from, to use your own mirror |
+| `MACWHO_SIG_URL` | Where the Bluetooth SIG's company list comes from, or `off` not to download it |
 | `MACWHO_NO_CHECK` | Set to `1` to skip the daily check |
 | `MACWHO_QUIET` | Set to `1` to hide the notice |
 
 ### Bluetooth devices
 
 Many Bluetooth devices use a random address that says nothing about the maker, but broadcast a company ID instead. Look it up with `0x` in front: `macwho 0x004C`, or `macwho 0x4C`. Some apps show it as a normal number, so convert it first: 76 is `0x4C`.
+
+The command downloads the Bluetooth SIG's own list to your computer, so it knows new companies first. It does this at most once a day, and only when you look up a company ID or run `macwho update`. If that fails, it uses the published list. The web page only uses the published list, so it can be a few weeks behind for new companies.
 
 With `--json`, the `registry` of a company ID is `Bluetooth`. The ID can belong to the maker of the chip or of the data format instead of the device. For example, every iBeacon carries Apple's.
 

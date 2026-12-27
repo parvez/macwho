@@ -110,3 +110,33 @@ func TestParseCompanies(t *testing.T) {
 		}
 	}
 }
+
+func TestParseCompaniesYAML(t *testing.T) {
+	in := "# note\ncompany_identifiers:\n\n  - value: 0x1160\n    name: 'Example  Limited'\n\n  - value: 0x004c\n    name: \"Xi'an Co., Ltd.\"\n\n  - value: 0x0001\n    name: 'It''s # one: two'\n"
+	got, err := ParseCompaniesYAML(strings.NewReader(in), "SIG")
+	want := []Entry{{"1160", "SIG", "Example Limited"}, {"004C", "SIG", "Xi'an Co., Ltd."}, {"0001", "SIG", "It's # one: two"}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q, %v", got, err)
+	}
+	const head = "company_identifiers:\n"
+	for name, in := range map[string]string{
+		"empty":         "",
+		"error page":    "<html>",
+		"no companies":  head,
+		"cut off":       head + "  - value: 0x0001\n",
+		"cut off name":  head + "  - value: 0x0001\n    name: 'Exam",
+		"no value":      head + "    name: 'A'\n",
+		"two values":    head + "  - value: 0x0001\n  - value: 0x0002\n",
+		"bad value":     head + "  - value: 0x00G1\n    name: 'A'\n",
+		"long value":    head + "  - value: 0x00001\n    name: 'A'\n",
+		"empty name":    head + "  - value: 0x0001\n    name: ' '\n",
+		"no quotes":     head + "  - value: 0x0001\n    name: A\n",
+		"stray quote":   head + "  - value: 0x0001\n    name: 'A'B'\n",
+		"twice":         head + "  - value: 0x0001\n    name: 'A'\n  - value: 0x0001\n    name: 'B'\n",
+		"unknown field": head + "  - value: 0x0001\n    label: 'A'\n",
+	} {
+		if got, err := ParseCompaniesYAML(strings.NewReader(in), "SIG"); err == nil {
+			t.Errorf("%s: want error, got %q", name, got)
+		}
+	}
+}
