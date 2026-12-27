@@ -1,7 +1,7 @@
 name: Sync
 on:
   schedule:
-    - cron: "18 13 * * *"
+    - cron: "18 13,17,21 * * *"
   workflow_dispatch:
   push:
     branches: [main]
