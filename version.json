@@ -1,0 +1,49 @@
+{
+  "format": 1,
+  "updated": "2027-01-01T01:56:54Z",
+  "count": 59542,
+  "sha256": "204f463ed02ffd5da80e4722648799544ac88d190e740b18f41845b1c59e48cb",
+  "sources": {
+    "IAB": {
+      "etag": "\"6b36fac6-5d0bc\"",
+      "last_modified": "Fri, 01 Jan 2027 01:00:54 GMT"
+    },
+    "MA-L": {
+      "etag": "\"6b36fada-3bac6e\"",
+      "last_modified": "Fri, 01 Jan 2027 01:01:14 GMT"
+    },
+    "MA-M": {
+      "etag": "\"6b36facc-bd562\"",
+      "last_modified": "Fri, 01 Jan 2027 01:01:00 GMT"
+    },
+    "MA-S": {
+      "etag": "\"6b36fae6-a7975\"",
+      "last_modified": "Fri, 01 Jan 2027 01:01:26 GMT"
+    }
+  },
+  "bluetooth": {
+    "updated": "2026-12-27T05:48:03Z",
+    "count": 4086,
+    "sha256": "abbbf185ca6af29b531df215afc81d2eb53d2b24b4944a53e334e340e2dd0bbc"
+  },
+  "bluetooth_services": {
+    "updated": "2026-12-27T05:48:03Z",
+    "count": 825,
+    "sha256": "c4a8e209d4d994e0b3371bf081fa4f357ca43125e3e0e0d122fbb2c9335ff4b6"
+  },
+  "bluetooth_names": {
+    "updated": "2026-12-27T05:48:03Z",
+    "count": 582,
+    "sha256": "602bab5097233f3e45b870a6471e2d871886dd804beedc4af0c33f8f158924ba"
+  },
+  "bluetooth_messages": {
+    "updated": "2026-12-27T09:01:23Z",
+    "count": 142,
+    "sha256": "d2001e44e0cbeb764c2333c3b1635eb887880bbc959ee8e156d1b92addc85fc9"
+  },
+  "bluetooth_values": {
+    "updated": "2026-12-27T22:39:19Z",
+    "count": 124,
+    "sha256": "cee01230394ed13cbf4ccd399dc14ed495f4e09d3a78456824d48a836e8b2052"
+  }
+}
